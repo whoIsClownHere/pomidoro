@@ -240,7 +240,7 @@ export function RuleEditor({ draft, change }) {
   );
 }
 
-export function Breakdown({ sessions, goals, today }) {
+export function Breakdown({ sessions, goals, today, onGoal }) {
   const [span, choose] = useState(7);
   const first = offset(today, 1 - span);
   const range = sessions.filter((s) => s.date >= first && s.date <= today);
@@ -270,7 +270,8 @@ export function Breakdown({ sessions, goals, today }) {
         </select>
       </header>
       <small>
-        {fmt(total)} minutes · {range.length} sessions
+        {fmt(total)} min · {range.length}{" "}
+        {range.length === 1 ? "session" : "sessions"}
       </small>
       {rows
         .filter((r) => r.value > 0)
@@ -278,17 +279,23 @@ export function Breakdown({ sessions, goals, today }) {
         .map((r) => (
           <div key={r.id}>
             <header>
-              <span className="grow">{r.name}</span>
+              {r.id === "other" ? (
+                <span className="grow">{r.name}</span>
+              ) : (
+                <button className="label grow" onClick={() => onGoal(r.id)}>
+                  {r.name} <span aria-hidden="true">›</span>
+                </button>
+              )}
               <b>{fmt(r.value)} min</b>
             </header>
-            <progress max={total} value={r.value} />
+            <progress aria-label={r.name} max={total} value={r.value} />
           </div>
         ))}
     </div>
   );
 }
 
-export function BackupPanel({ data, tasks, busy }) {
+export function BackupPanel({ data, tasks, busy, connected }) {
   const [warning, warn] = useState("");
   const [pending, preview] = useState(null);
   const input = useRef(null);
@@ -309,6 +316,7 @@ export function BackupPanel({ data, tasks, busy }) {
     warn("");
     preview(null);
     try {
+      if (file.size > 10 * 1024 * 1024) throw Error("Backup too large");
       preview(readBackup(await file.text()));
     } catch {
       warn("Could not read this backup. No changes were made.");
@@ -341,11 +349,17 @@ export function BackupPanel({ data, tasks, busy }) {
           aria-label="Backup file"
           onChange={open}
         />
-        <button disabled={!!busy} onClick={() => input.current.click()}>
+        <button
+          disabled={!!busy || connected}
+          onClick={() => input.current.click()}
+        >
           Import JSON
         </button>
       </div>
       {busy && <small>Finish or reset the timer before importing.</small>}
+      {connected && (
+        <small>Disconnect in Cloud before importing a backup.</small>
+      )}
       {pending && (
         <div>
           <p>
@@ -356,7 +370,11 @@ export function BackupPanel({ data, tasks, busy }) {
           </p>
           <div className="tools">
             <button onClick={() => preview(null)}>Cancel</button>
-            <button className="solid" disabled={!!busy} onClick={apply}>
+            <button
+              className="solid"
+              disabled={!!busy || connected}
+              onClick={apply}
+            >
               Replace workspace
             </button>
           </div>

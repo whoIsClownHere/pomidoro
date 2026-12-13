@@ -1,3 +1,4 @@
+import { DayPanel, FinishTime, RelatedMinutes } from "./DayPanel";
 import { dayKey, dueToday, toggleTask } from "./model";
 import * as N from "react";
 import * as o from "react/jsx-runtime";
@@ -95,7 +96,7 @@ function jp(
   const p = e.createOscillator(),
     d = e.createGain(),
     v = n + l;
-  (p.type = u),
+  ((p.type = u),
     p.frequency.setValueAtTime(r, v),
     c && p.frequency.exponentialRampToValueAtTime(c, v + s * 0.6),
     d.gain.setValueAtTime(1e-4, v),
@@ -103,7 +104,7 @@ function jp(
     d.gain.exponentialRampToValueAtTime(1e-4, v + s),
     p.connect(d).connect(t),
     p.start(v),
-    p.stop(v + s + 0.05);
+    p.stop(v + s + 0.05));
 }
 const auLP = {
   newyear: 9000,
@@ -406,16 +407,16 @@ function cu(e, t) {
   const r = n.createGain();
   r.gain.value = t * 0.35;
   const f = n.createBiquadFilter();
-  (f.type = "lowpass"),
+  ((f.type = "lowpass"),
     (f.frequency.value = auLP[e] || 4200),
     (f.Q.value = 0.5),
-    r.connect(f);
+    r.connect(f));
   const d = n.createGain();
-  (d.gain.value = 0.85), f.connect(d).connect(n.destination);
+  ((d.gain.value = 0.85), f.connect(d).connect(n.destination));
   const v = n.createConvolver();
   v.buffer = Rimp(n);
   const w = n.createGain();
-  (w.gain.value = 0.4), f.connect(v), v.connect(w).connect(n.destination);
+  ((w.gain.value = 0.4), f.connect(v), v.connect(w).connect(n.destination));
   const l = n.currentTime + 0.03;
   (au[e] ?? au.chimes)().forEach((s) => jp(n, r, l, s));
 }
@@ -447,8 +448,8 @@ function _p() {
   let a = !1,
     f = {};
   try {
-    (a = localStorage.getItem(Tt + ":auto") === "true"),
-      (f = JSON.parse(localStorage.getItem(Tt + ":flow") || "{}") || {});
+    ((a = localStorage.getItem(Tt + ":auto") === "true"),
+      (f = JSON.parse(localStorage.getItem(Tt + ":flow") || "{}") || {}));
   } catch {}
   const L = Math.round(Number(f.longBreakEvery));
   return {
@@ -470,7 +471,7 @@ function SessCnt() {
   } catch {}
   return null;
 }
-function Cp(e) {
+function Cp(e, link) {
   const q = SessCnt();
   try {
     const t = localStorage.getItem(Tt);
@@ -482,7 +483,15 @@ function Cp(e) {
           totalCompleted: 0,
           ...(q || {}),
         },
-        s = tickTimer(n, e, Date.now()).state;
+        result = tickTimer(n, e, Date.now()),
+        s = result.state;
+      if (
+        result.finished &&
+        s.mode === "focus" &&
+        s.status === "running" &&
+        !n.saved?.focus
+      )
+        s.focusLink = link;
       return q
         ? s
         : {
@@ -526,34 +535,38 @@ function useTimer(link) {
   const choice = N.useRef(link);
   choice.current = link;
   const [e, t] = N.useState(_p),
-    [n, r] = N.useState(() => Cp(e)),
+    [n, r] = N.useState(() => Cp(e, link)),
     [l, s] = N.useState(() => Date.now()),
     [i, u] = N.useState(Np),
     a = N.useRef(i);
   a.current = i;
   const c = N.useRef(e);
-  (c.current = e),
+  ((c.current = e),
     N.useEffect(() => {
       if (n.status !== "running") return;
       const g = () => {
         const h = Date.now();
-        s(h),
+        (s(h),
           r((f) => {
             const m = tickTimer(f, c.current, h);
             if (!m.finished) return f;
             const x = a.current;
-            if (m.state.mode === "focus" && m.state.status === "running")
+            if (
+              m.state.mode === "focus" &&
+              m.state.status === "running" &&
+              !f.saved?.focus
+            )
               m.state.focusLink = choice.current;
-            return x.on && queueMicrotask(() => cu(x.id, x.volume)), m.state;
-          });
+            return (x.on && queueMicrotask(() => cu(x.id, x.volume)), m.state);
+          }));
       };
       g();
       const C = window.setInterval(g, 250);
       return (
         document.addEventListener("visibilitychange", g),
         () => {
-          window.clearInterval(C),
-            document.removeEventListener("visibilitychange", g);
+          (window.clearInterval(C),
+            document.removeEventListener("visibilitychange", g));
         }
       );
     }, [n.status]),
@@ -581,9 +594,12 @@ function useTimer(link) {
           zen: e.zen,
         }),
       [e],
-    );
+    ));
   const p = remainingMs(n, l),
-    d = durationMs(e, n.mode),
+    d =
+      n.mode === "focus" && n.status !== "idle" && n.focusMs
+        ? n.focusMs
+        : durationMs(e, n.mode),
     v = formatClock(p);
   N.useEffect(() => {
     const g = n.status === "idle" && p === d;
@@ -594,7 +610,7 @@ function useTimer(link) {
   const y = N.useCallback((g) => {
       uu();
       const C = Date.now();
-      s(C), r((h) => g(h, C));
+      (s(C), r((h) => g(h, C)));
     }, []),
     k = N.useCallback(
       (g) => {
@@ -605,7 +621,7 @@ function useTimer(link) {
             [n.mode]: g / 6e4,
           },
         };
-        (c.current = C), t(C), y((h) => selectMode(h, C, h.mode));
+        ((c.current = C), t(C), y((h) => selectMode(h, C, h.mode)));
       },
       [y, n.mode],
     );
@@ -614,7 +630,7 @@ function useTimer(link) {
       ...c.current,
       ...g,
     };
-    (c.current = C), t(C);
+    ((c.current = C), t(C));
   };
   const Bk = {
     ...n,
@@ -645,7 +661,7 @@ function useTimer(link) {
         ...g,
       })),
     previewSound: (g, C) => {
-      uu(), cu(g, C);
+      (uu(), cu(g, C));
     },
     toggle: () =>
       y((g, C) =>
@@ -693,7 +709,7 @@ function useTimer(link) {
           [m]: g,
         },
       };
-      (c.current = C),
+      ((c.current = C),
         t(C),
         y((h) =>
           h.mode === m && h.status === "idle"
@@ -702,7 +718,7 @@ function useTimer(link) {
                 remainingMs: durationMs(C, m),
               }
             : h,
-        );
+        ));
     },
     next: nextMode(n, e),
     real: {
@@ -722,7 +738,10 @@ function useTimer(link) {
       ...Bk,
       parked: SV(n.mode),
     };
-  const D = durationMs(e, V),
+  const D =
+      V === "focus" && n.saved?.focus && n.focusMs
+        ? n.focusMs
+        : durationMs(e, V),
     W = (n.saved || {})[V],
     P = W ?? D,
     G = () =>
@@ -771,7 +790,7 @@ function useTimer(link) {
           [V]: g / 6e4,
         },
       };
-      (c.current = C), t(C);
+      ((c.current = C), t(C));
     },
   };
 }
@@ -935,11 +954,11 @@ function pu(e) {
       const u = i / 255;
       return u <= 0.03928 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4);
     });
-  return 0.2126 * n + 0.7152 * r + 0.0722 * l > 0.4 ? "#141414" : "#ffffff";
+  return 0.2126 * n + 0.7152 * r + 0.0722 * l > 0.179 ? "#000000" : "#ffffff";
 }
 function Tp(e, t) {
   return e
-    ? (t === "scrapbook" || t === "doodle") && pu(e) === "#141414"
+    ? (t === "scrapbook" || t === "doodle") && pu(e) === "#000000"
       ? {
           "--accent": e,
         }
@@ -994,7 +1013,7 @@ function Yi({ clock: e, className: t, onSet: n }) {
           type: "button",
           className: `${t} time-btn`,
           onClick: () => {
-            i(e), a(!1), l(!0);
+            (i(e), a(!1), l(!0));
           },
           title: "Click to change the time",
           "aria-label": `${e}. Change the time`,
@@ -1006,7 +1025,7 @@ function Yi({ clock: e, className: t, onSet: n }) {
           children: e,
         });
   const d = () => {
-      (p.current = !0), l(!1);
+      ((p.current = !0), l(!1));
     },
     v = () => {
       if (p.current) return;
@@ -1030,7 +1049,7 @@ function Yi({ clock: e, className: t, onSet: n }) {
         "aria-label": "New time, for example 25, 45:00 or 1:15:00",
         "aria-invalid": u,
         onChange: (y) => {
-          i(y.target.value), a(!1);
+          (i(y.target.value), a(!1));
         },
         onKeyDown: (y) => {
           y.key === "Enter"
@@ -1093,6 +1112,8 @@ function AC({ status: e, next: t }) {
   });
 }
 function zp({
+  end,
+  choose,
   mode: e,
   status: t,
   clock: n,
@@ -1117,41 +1138,40 @@ function zp({
         "aria-hidden": "true",
         children: o.jsx("span", {}),
       }),
-      o.jsxs("div", {
-        className: "meta",
-        "aria-hidden": BG ? void 0 : "true",
-        children: [
-          BG
-            ? o.jsx(BB, {
-                bg: BG,
-                onBack: OB,
-              })
-            : o.jsxs("span", {
-                className: "meta__left",
-                children: [
-                  s && e === "focus"
-                    ? o.jsxs(o.Fragment, {
-                        children: [
-                          "Now: ",
-                          o.jsx("b", {
-                            children: s,
-                          }),
-                        ],
-                      })
-                    : `${modeLabels[e]} · ${Ic[t]}`,
-                  AT && !(s && e === "focus")
-                    ? o.jsx(AC, {
-                        status: t,
-                        next: NX,
-                      })
-                    : null,
-                ],
-              }),
-          o.jsxs("span", {
-            children: [Math.round(r * 100), "%"],
-          }),
-        ],
-      }),
+      <div className="meta" key="details">
+        {BG ? (
+          <BB bg={BG} onBack={OB} />
+        ) : e === "focus" && choose ? (
+          <button
+            type="button"
+            className="choose-task"
+            onClick={choose}
+            aria-label={s ? "Choose task: " + s : "Choose a task"}
+          >
+            <span>{s || "Choose a task"}</span>
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+          </button>
+        ) : (
+          <span className="meta__left">
+            {(e === "focus" && s) || modeLabels[e]}
+          </span>
+        )}
+        {!BG && (
+          <span className="ends">
+            {AT && <AC status={t} next={NX} />} {end}
+          </span>
+        )}
+      </div>,
     ],
   });
 }
@@ -2935,7 +2955,7 @@ function Xp({
     i = N.useRef(null),
     u = N.useRef(null),
     a = (d) => {
-      s(d), r == null || r(d);
+      (s(d), r == null || r(d));
     };
   N.useEffect(() => {
     var y, k;
@@ -2956,8 +2976,8 @@ function Xp({
           ? void 0
           : y.querySelector(".sound-row.is-selected")) == null || k.focus(),
       () => {
-        window.removeEventListener("keydown", d),
-          window.removeEventListener("pointerdown", v);
+        (window.removeEventListener("keydown", d),
+          window.removeEventListener("pointerdown", v));
       }
     );
   }, [l]);
@@ -3041,10 +3061,10 @@ function Xp({
                         disabled: !e.on,
                         className: `sound-row${e.id === d.id ? " is-selected" : ""}`,
                         onClick: () => {
-                          t({
+                          (t({
                             id: d.id,
                           }),
-                            n(d.id, e.volume);
+                            n(d.id, e.volume));
                         },
                         children: [
                           o.jsx("span", {
@@ -3439,15 +3459,15 @@ function Hc(e) {
       if (a.button !== 0) return;
       a.preventDefault();
       const p = a.currentTarget.closest("ul");
-      n(c), document.body.classList.add("is-reordering");
+      (n(c), document.body.classList.add("is-reordering"));
       const d = (y) => {
           const k = l(p),
             g = k.findIndex((h) => h.dataset.id === c);
           let C = null;
-          k.forEach((h, f) => {
+          (k.forEach((h, f) => {
             const m = h.getBoundingClientRect(),
               x = m.top + m.height / 2;
-            f > g &&
+            (f > g &&
               y.clientY > x &&
               (C = {
                 id: h.dataset.id,
@@ -3459,20 +3479,20 @@ function Hc(e) {
                 (C = {
                   id: h.dataset.id,
                   after: !1,
-                });
+                }));
           }),
-            C && r.current(c, C.id, C.after);
+            C && r.current(c, C.id, C.after));
         },
         v = () => {
-          n(null),
+          (n(null),
             document.body.classList.remove("is-reordering"),
             window.removeEventListener("pointermove", d),
             window.removeEventListener("pointerup", v),
-            window.removeEventListener("pointercancel", v);
+            window.removeEventListener("pointercancel", v));
         };
-      window.addEventListener("pointermove", d),
+      (window.addEventListener("pointermove", d),
         window.addEventListener("pointerup", v),
-        window.addEventListener("pointercancel", v);
+        window.addEventListener("pointercancel", v));
     },
     i = (a, c) => {
       if (a.key !== "ArrowUp" && a.key !== "ArrowDown") return;
@@ -3520,34 +3540,6 @@ function Qc(e, t) {
     : !e.shiftKey &&
       document.activeElement === l &&
       (e.preventDefault(), r.focus());
-}
-function s0({ tasks: e, skin: t, onAdd: n, onHide: r }) {
-  const l = e.tasks.length > 0;
-  return o.jsx("div", {
-    className: "tasks-cta",
-    children: l
-      ? o.jsxs("button", {
-          type: "button",
-          className: "tasks-cta__btn",
-          onClick: r,
-          children: e.hidden ? "Show tasks" : "Hide tasks",
-        })
-      : o.jsxs("button", {
-          type: "button",
-          className: "tasks-cta__btn",
-          onClick: n,
-          "aria-keyshortcuts": "T",
-          children: [
-            o.jsx("span", {
-              className: "tasks-cta__plus",
-              children: o.jsx(Bc, {}),
-            }),
-            o.jsx("span", {
-              children: t.addLabel,
-            }),
-          ],
-        }),
-  });
 }
 function i0({
   task: e,
@@ -3623,7 +3615,7 @@ function i0({
             type: "button",
             className: "task-row__text",
             onClick: () => {
-              c(e.text), u(!0);
+              (c(e.text), u(!0));
             },
             title: "Click to edit",
             "aria-label": `${e.text}. Edit task`,
@@ -3640,7 +3632,7 @@ function i0({
     ],
   });
 }
-function o0({ tasks: e, skin: t, onClose: n }) {
+function o0({ tasks: e, skin: t, onClose: n, onDetails }) {
   const [r, l] = N.useState(""),
     s = N.useRef(null),
     i = Hc(e.move),
@@ -3649,7 +3641,7 @@ function o0({ tasks: e, skin: t, onClose: n }) {
     var p;
     (p = u.current) == null || p.focus();
     const c = (d) => {
-      d.key === "Escape" && n(), Qc(d, s.current);
+      (d.key === "Escape" && n(), Qc(d, s.current));
     };
     return (
       window.addEventListener("keydown", c),
@@ -3695,10 +3687,10 @@ function o0({ tasks: e, skin: t, onClose: n }) {
           className: "task-new",
           onSubmit: (c) => {
             var p;
-            c.preventDefault(),
+            (c.preventDefault(),
               e.add(r),
               l(""),
-              (p = u.current) == null || p.focus();
+              (p = u.current) == null || p.focus());
           },
           children: [
             o.jsx("button", {
@@ -3725,6 +3717,14 @@ function o0({ tasks: e, skin: t, onClose: n }) {
             }),
           ],
         }),
+        <button
+          type="button"
+          className="task-extend"
+          key="details"
+          onClick={() => onDetails(r.trim())}
+        >
+          Add a date, habit or goal <span aria-hidden="true">›</span>
+        </button>,
         a > 0 &&
           o.jsx("ul", {
             className: "task-list task-list--editor",
@@ -3767,7 +3767,7 @@ function o0({ tasks: e, skin: t, onClose: n }) {
   });
 }
 function a0() {
-  const e = "(max-width: 1180px)",
+  const e = "(max-width: 1080px)",
     [t, n] = N.useState(() => window.matchMedia(e).matches);
   return (
     N.useEffect(() => {
@@ -3775,177 +3775,12 @@ function a0() {
         l = () => n(r.matches);
       return (
         r.addEventListener("change", l),
+        l(),
         () => r.removeEventListener("change", l)
       );
     }, []),
     t
   );
-}
-function c0({ tasks: e, skin: t, onEdit: n }) {
-  const r = N.useRef(null),
-    l = a0(),
-    s = e.hidden && !l,
-    i = Hc(e.move);
-  N.useEffect(() => {
-    const p = r.current;
-    p && (p.inert = s);
-  }, [s]);
-  const u = e.tasks.length,
-    a = e.tasks.filter((p) => p.done),
-    c = (p, d) =>
-      o.jsxs(
-        "li",
-        {
-          "data-id": p.id,
-          className: `task-row${p.done ? " is-done" : ""}${d ? " is-now" : ""}${i.dragId === p.id ? " is-dragging" : ""}`,
-          children: [
-            p.done
-              ? o.jsx("span", {
-                  className: "task-row__grip-space",
-                })
-              : i.handle(p.id, p.text),
-            o.jsx("button", {
-              type: "button",
-              role: "checkbox",
-              "aria-checked": p.done,
-              className: "task-row__check",
-              onClick: () => e.toggle(p.id),
-              "aria-label": p.text,
-              children: o.jsx(Uc, {
-                shape: t.check,
-                done: p.done,
-              }),
-            }),
-            o.jsxs("span", {
-              className: "task-row__label",
-              children: [
-                o.jsx("span", {
-                  className: "task-row__name",
-                  children: p.text,
-                }),
-                d &&
-                  o.jsx("span", {
-                    className: "task-row__now",
-                    children: t.nowLabel,
-                  }),
-              ],
-            }),
-          ],
-        },
-        p.id,
-      );
-  return o.jsxs(o.Fragment, {
-    children: [
-      o.jsxs("aside", {
-        ref: r,
-        className: `task-panel${s ? " is-hidden" : ""}`,
-        "aria-label": "Tasks",
-        "aria-hidden": s || void 0,
-        children: [
-          !l &&
-            o.jsx("div", {
-              className: "task-panel__edge",
-              children: o.jsx("button", {
-                type: "button",
-                className: "task-panel__hide",
-                onClick: () => e.setHidden(!0),
-                "aria-label": "Hide tasks",
-                title: "Hide tasks",
-                children: o.jsx(gu, {
-                  dir: "right",
-                }),
-              }),
-            }),
-          o.jsxs("div", {
-            className: "task-panel__head",
-            children: [
-              o.jsx("h2", {
-                className: "task-panel__title",
-                children: t.panelTitle,
-              }),
-              o.jsxs("span", {
-                className: "task-panel__count",
-                children: [
-                  o.jsx("b", {
-                    children: a.length,
-                  }),
-                  " of ",
-                  u,
-                  " done",
-                ],
-              }),
-            ],
-          }),
-          o.jsx("div", {
-            className: "task-panel__bar",
-            "aria-hidden": "true",
-            children: o.jsx("span", {
-              style: {
-                width: `${u ? (a.length / u) * 100 : 0}%`,
-              },
-            }),
-          }),
-          o.jsxs("div", {
-            className: "task-panel__scroll",
-            children: [
-              o.jsx("ul", {
-                className: "task-list task-list--panel",
-                children: e.open.map((p, d) => c(p, d === 0)),
-              }),
-              e.open.length === 0 &&
-                o.jsx("p", {
-                  className: "task-panel__empty",
-                  children: "All done — nice work.",
-                }),
-              a.length > 0 &&
-                o.jsxs(o.Fragment, {
-                  children: [
-                    o.jsx("div", {
-                      className: "task-panel__section",
-                      children: t.doneLabel,
-                    }),
-                    o.jsx("ul", {
-                      className: "task-list task-list--panel",
-                      children: a.map((p) => c(p, !1)),
-                    }),
-                  ],
-                }),
-            ],
-          }),
-          o.jsxs("button", {
-            type: "button",
-            className: "btn task-panel__edit",
-            onClick: n,
-            children: [
-              o.jsx(r0, {}),
-              o.jsx("span", {
-                children: t.editLabel,
-              }),
-            ],
-          }),
-        ],
-      }),
-      s &&
-        o.jsx("div", {
-          className: "task-reveal",
-          children: o.jsxs("button", {
-            type: "button",
-            className: "task-reveal__tab",
-            onClick: () => e.setHidden(!1),
-            "aria-label": `Show tasks, ${e.open.length} left`,
-            children: [
-              o.jsx(gu, {
-                dir: "left",
-              }),
-              o.jsxs("span", {
-                className: "task-reveal__text",
-                children: [t.panelTitle, " · ", e.open.length, " left"],
-              }),
-            ],
-          }),
-        }),
-    ],
-  });
 }
 const GEAR =
   "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z";
@@ -4055,15 +3890,15 @@ function ABf(c, k) {
       const w = Math.random() * 2 - 1;
       if (k === "white") x[i] = w * 0.3;
       else if (k === "pink") {
-        (b0 = 0.99886 * b0 + w * 0.0555179),
+        ((b0 = 0.99886 * b0 + w * 0.0555179),
           (b1 = 0.99332 * b1 + w * 0.0750759),
           (b2 = 0.969 * b2 + w * 0.153852),
           (b3 = 0.8665 * b3 + w * 0.3104856),
           (b4 = 0.55 * b4 + w * 0.5329522),
           (b5 = -0.7616 * b5 - w * 0.016898),
           (x[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.09),
-          (b6 = w * 0.115926);
-      } else if (k === "brown") (l = (l + 0.02 * w) / 1.02), (x[i] = l * 3.5);
+          (b6 = w * 0.115926));
+      } else if (k === "brown") ((l = (l + 0.02 * w) / 1.02), (x[i] = l * 3.5));
     }
     if (k === "crackle")
       for (let n = 0; n < 16 * 7; n++) {
@@ -4080,7 +3915,7 @@ function ABf(c, k) {
       d[i] = x[i] * Math.sqrt(f) + x[i + L] * Math.sqrt(1 - f);
     }
   }
-  return (m[k] = b), b;
+  return ((m[k] = b), b);
 }
 function ABuild(c, id) {
   const out = c.createGain();
@@ -4098,36 +3933,36 @@ function ABuild(c, id) {
   };
   const F = (t, f) => {
     const x = c.createBiquadFilter();
-    return (x.type = t), (x.frequency.value = f), x;
+    return ((x.type = t), (x.frequency.value = f), x);
   };
   const G = (v) => {
     const g = c.createGain();
-    return (g.gain.value = v), g;
+    return ((g.gain.value = v), g);
   };
   if (id === "white")
     S("white").connect(F("lowpass", 8e3)).connect(G(0.5)).connect(out);
   else if (id === "pink") S("pink").connect(G(0.8)).connect(out);
   else if (id === "rain")
-    S("pink")
+    (S("pink")
       .connect(F("highpass", 400))
       .connect(F("lowpass", 7e3))
       .connect(G(0.7))
       .connect(out),
-      S("brown").connect(G(0.3)).connect(out);
+      S("brown").connect(G(0.3)).connect(out));
   else if (id === "ocean") {
     const lp = F("lowpass", 700),
       g = G(0.55);
     S("brown").connect(lp).connect(g).connect(out);
     const w = c.createOscillator();
-    (w.frequency.value = 0.09),
+    ((w.frequency.value = 0.09),
       w.connect(G(0.4)).connect(g.gain),
       w.connect(G(500)).connect(lp.frequency),
       w.start(),
       src.push(w),
-      S("pink").connect(F("highpass", 1500)).connect(G(0.05)).connect(out);
+      S("pink").connect(F("highpass", 1500)).connect(G(0.05)).connect(out));
   } else if (id === "fire")
-    S("brown").connect(F("lowpass", 500)).connect(G(0.8)).connect(out),
-      S("crackle").connect(F("highpass", 1200)).connect(G(0.55)).connect(out);
+    (S("brown").connect(F("lowpass", 500)).connect(G(0.8)).connect(out),
+      S("crackle").connect(F("highpass", 1200)).connect(G(0.55)).connect(out));
   else S("brown").connect(G(0.9)).connect(out);
   return (
     out.connect(c.destination),
@@ -4145,17 +3980,17 @@ function AmbSet(id, v) {
   const t = c.currentTime;
   if (AE && AE.id !== id) {
     const z = AE;
-    z.out.gain.cancelScheduledValues(t),
+    (z.out.gain.cancelScheduledValues(t),
       z.out.gain.setTargetAtTime(0, t, 0.3),
       setTimeout(() => {
-        z.src.forEach((s) => {
+        (z.src.forEach((s) => {
           try {
             s.stop();
           } catch {}
         }),
-          z.out.disconnect();
+          z.out.disconnect());
       }, 2e3),
-      (AE = null);
+      (AE = null));
   }
   if (!id) return;
   AE ||
@@ -4163,15 +3998,15 @@ function AmbSet(id, v) {
       id,
       ...ABuild(c, id),
     });
-  AE.out.gain.cancelScheduledValues(t),
-    AE.out.gain.setTargetAtTime(v * 0.6, t, 0.6);
+  (AE.out.gain.cancelScheduledValues(t),
+    AE.out.gain.setTargetAtTime(v * 0.6, t, 0.6));
 }
 // Short preview from the settings, then back to whatever the timer wants.
 function Apv(id, v) {
-  uu(),
+  (uu(),
     clearTimeout(APT),
     AmbSet(id, v),
-    (APT = setTimeout(() => AmbSet(AD, AV), 4e3));
+    (APT = setTimeout(() => AmbSet(AD, AV), 4e3)));
 }
 function useAmbient() {
   const [e, t] = N.useState(() => {
@@ -4641,10 +4476,10 @@ function SettingsDialog({ onClose: oc, e, am, cl }) {
               disabled: !sd.on,
               className: `set-card${sd.id === d.id ? " is-selected" : ""}`,
               onClick: () => {
-                e.setSound({
+                (e.setSound({
                   id: d.id,
                 }),
-                  e.previewSound(d.id, sd.volume);
+                  e.previewSound(d.id, sd.volume));
               },
               children: [
                 Hx(
@@ -4725,10 +4560,10 @@ function SettingsDialog({ onClose: oc, e, am, cl }) {
               "aria-checked": am.id === d.id,
               className: `set-card set-card--tile${am.id === d.id ? " is-selected" : ""}`,
               onClick: () => {
-                am.set({
+                (am.set({
                   id: d.id,
                 }),
-                  Apv(d.id, am.volume);
+                  Apv(d.id, am.volume));
               },
               children: [
                 Ico(AMI[d.id]),
@@ -5028,6 +4863,9 @@ function PomodoroApp() {
     desk = useDesk(p),
     e = useTimer(desk.link),
     t = useAppearance(),
+    slim = a0(),
+    [sheet, setSheet] = N.useState(false),
+    drag = Hc(p.move),
     AM = useAmbient(),
     CL = useClock(),
     [n, r] = N.useState(!1),
@@ -5046,26 +4884,58 @@ function PomodoroApp() {
       (e.real.mode === "focus" || AM.breaks),
     AN = (AMS.find((x) => x.id === AM.id) || AMS[2]).name;
   N.useEffect(() => {
-    (AD = AP ? AM.id : null), (AV = AM.volume), AmbSet(AD, AV);
+    ((AD = AP ? AM.id : null), (AV = AM.volume), AmbSet(AD, AV));
   }, [AP, AM.id, AM.volume]);
   const ZA = e.cfg.zen && e.status === "running" && !n && !l && !i;
+  const hasTasks = !!p.tasks.length;
+  const dock = !slim && hasTasks && !p.hidden;
+  const choosing =
+    e.mode === "focus" && e.status === "idle" && !e.bg && !e.parked?.focus;
+  const showList = () => {
+    if (!hasTasks) return u(true);
+    if (slim) setSheet(true);
+    else {
+      p.setHidden(false);
+      window.dispatchEvent(new Event("show-day-list"));
+    }
+  };
+  const hideList = () => {
+    if (slim) setSheet(false);
+    else p.setHidden(true);
+  };
+  const openEditor = () => {
+    setSheet(false);
+    u(true);
+  };
+  N.useEffect(() => {
+    if (!slim || ZA || desk.page || !hasTasks) setSheet(false);
+  }, [slim, ZA, desk.page, hasTasks]);
   const f = e.cfg.longBreakEvery,
     m = e.cycleCount === 0 ? 0 : e.cycleCount % f || f,
     x = e.status === "idle" && e.remainingMs === e.totalMs,
     S = e.status === "running",
     E = N.useCallback(() => {
-      u(!1), p.setHidden(!1);
+      (u(!1), p.setHidden(!1));
     }, []),
     M = N.useCallback(() => {
-      r(!1),
+      (r(!1),
         requestAnimationFrame(() => {
           var W;
           return (W = v.current) == null ? void 0 : W.focus();
-        });
+        }));
     }, []);
-  N.useEffect(() => {
+  (N.useLayoutEffect(() => {
     const W = (I) => {
-      if (desk.page || n || l || i || I.metaKey || I.ctrlKey || I.altKey)
+      if (
+        desk.page ||
+        sheet ||
+        n ||
+        l ||
+        i ||
+        I.metaKey ||
+        I.ctrlKey ||
+        I.altKey
+      )
         return;
       const te = I.target;
       te.closest("input, textarea") ||
@@ -5085,15 +4955,15 @@ function PomodoroApp() {
       window.addEventListener("keydown", W),
       () => window.removeEventListener("keydown", W)
     );
-  }, [e, n, l, i, desk.page]),
+  }, [e, n, l, i, desk.page, sheet]),
     N.useEffect(() => {
       y.current &&
         (document.documentElement.style.background = getComputedStyle(
           y.current,
         ).backgroundColor);
-    }, [t.theme, t.accent, e.mode]);
+    }, [t.theme, t.accent, e.mode]));
   let O = "";
-  e.lastFinished &&
+  (e.lastFinished &&
     e.status === "idle" &&
     (O =
       e.lastFinished.mode !== "focus"
@@ -5129,10 +4999,10 @@ function PomodoroApp() {
       return (
         window.addEventListener("resize", W),
         () => {
-          window.clearTimeout(I), window.removeEventListener("resize", W);
+          (window.clearTimeout(I), window.removeEventListener("resize", W));
         }
       );
-    }, [O, t.theme, p.tasks.length]);
+    }, [O, t.theme, p.tasks.length]));
   const finishedTask =
     e.lastFinished?.mode === "focus" &&
     p.all.find((item) => item.id === e.receipt?.task);
@@ -5146,8 +5016,11 @@ function PomodoroApp() {
     completed: e.totalCompleted,
     onSetTime:
       e.status === "idle" && e.remainingMs === e.totalMs ? e.setTime : null,
+    choose: choosing ? showList : null,
+    end: <FinishTime timer={e} h24={CL.h24} />,
     task:
-      (e.real.status !== "idle" && e.real.mode === "focus"
+      ((e.real.status !== "idle" && e.real.mode === "focus") ||
+      (e.mode === "focus" && e.status === "paused")
         ? e.focusLink?.name
         : desk.link?.name) ?? null,
     bg: e.bg,
@@ -5172,6 +5045,9 @@ function PomodoroApp() {
           }
         : {}),
     },
+    "data-dock": dock ? "" : undefined,
+    "data-sheet": slim && sheet ? "" : undefined,
+    "data-long-clock": e.clock.length > 5 ? "" : undefined,
     "data-dw": t.weight[t.theme] ? "" : void 0,
     "data-zen": ZA ? "" : void 0,
     children: [
@@ -5488,25 +5364,53 @@ function PomodoroApp() {
                     ),
                 ),
               }),
-              o.jsxs("span", {
-                children: [
-                  "Completed: ",
-                  o.jsx("b", {
-                    children: e.totalCompleted,
-                  }),
-                ],
-              }),
+              <span
+                key="cycle"
+                title={e.totalCompleted + " completed this visit"}
+              >
+                {m} of {f} {f === 1 ? "session" : "sessions"}
+              </span>,
             ],
           }),
           o.jsxs("div", {
             className: "stage-below",
             children: [
-              o.jsx(s0, {
-                tasks: p,
-                skin: d,
-                onAdd: () => u(!0),
-                onHide: () => p.setHidden(!p.hidden),
-              }),
+              !O && !dock && (
+                <div className="tasks-cta" key="reveal">
+                  <button
+                    className="tasks-cta__btn"
+                    onClick={showList}
+                    aria-keyshortcuts="T"
+                  >
+                    {hasTasks ? (
+                      <>
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 20 20"
+                          stroke="currentColor"
+                          fill="none"
+                          strokeWidth="1.6"
+                        >
+                          <rect x="2" y="3" width="16" height="14" rx="3" />
+                          <path d="M8 3v14" />
+                        </svg>
+                        Tasks{" "}
+                        <span>
+                          {p.doneCount} / {p.tasks.length}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="tasks-cta__plus">
+                          <Bc />
+                        </span>
+                        {d.addLabel}
+                      </>
+                    )}
+                  </button>
+                </div>
+              ),
               O &&
                 o.jsxs("div", {
                   className: "notice",
@@ -5517,19 +5421,9 @@ function PomodoroApp() {
                       className: "notice__text",
                       children: [
                         o.jsx("b", {
-                          children: finishedTask
-                            ? "Session complete · " + finishedTask.text
-                            : O,
+                          children: finishedTask ? finishedTask.text : O,
                         }),
-                        o.jsxs("span", {
-                          children: [
-                            "Up next: ",
-                            modeLabels[e.mode].toLowerCase(),
-                            " · ",
-                            xu(e.cfg.durations[e.mode]),
-                            " min",
-                          ],
-                        }),
+                        <RelatedMinutes key="receipt" desk={desk} timer={e} />,
                       ],
                     }),
                     o.jsxs("div", {
@@ -5544,24 +5438,14 @@ function PomodoroApp() {
                             {finishedTask.done ? "Undo" : "Finish task"}
                           </button>
                         ),
-                        o.jsx("button", {
-                          type: "button",
-                          className: "btn btn--primary btn--small",
-                          onClick: e.start,
-                          children: o.jsx("span", {
-                            className: "btn__label",
-                            children: "Start",
-                          }),
-                        }),
-                        o.jsx("button", {
-                          type: "button",
-                          className: "btn btn--small",
-                          onClick: e.dismiss,
-                          children: o.jsx("span", {
-                            className: "btn__label",
-                            children: "Later",
-                          }),
-                        }),
+                        <button
+                          key="dismiss"
+                          className="receipt-close"
+                          aria-label="Dismiss"
+                          onClick={e.dismiss}
+                        >
+                          ×
+                        </button>,
                       ],
                     }),
                   ],
@@ -5570,12 +5454,25 @@ function PomodoroApp() {
           }),
         ],
       }),
-      p.tasks.length > 0 &&
-        o.jsx(c0, {
-          tasks: p,
-          skin: d,
-          onEdit: () => u(!0),
-        }),
+      hasTasks && (
+        <DayPanel
+          key="panel"
+          tasks={p}
+          desk={desk}
+          timer={e}
+          slim={slim}
+          visible={!ZA && (slim ? sheet : dock)}
+          onHide={hideList}
+          onEdit={openEditor}
+          drag={drag}
+          choosing={choosing}
+        />
+      ),
+      (p.storageError || desk.error) && !desk.page && (
+        <p key="save-error" role="alert" className="storage-warning">
+          Storage unavailable. Export a backup from Cloud before you leave.
+        </p>
+      ),
       o.jsxs("footer", {
         className: "hints",
         "aria-hidden": "true",
@@ -5625,6 +5522,10 @@ function PomodoroApp() {
           tasks: p,
           skin: d,
           onClose: E,
+          onDetails: (text) => {
+            E();
+            desk.editTask({ text, date: p.today });
+          },
         }),
       o.jsx(Zp, {
         open: n,

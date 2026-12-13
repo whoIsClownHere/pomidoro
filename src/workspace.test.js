@@ -184,3 +184,47 @@ test("storage quota failures restore previous workspace", () => {
   expect(values.get(workspaceKey)).toBe("before");
   expect(values.get(tasksKey)).toBe("previous tasks");
 });
+
+test("changing defaults mid-session only affects future work", () => {
+  const changed = {
+    ...config,
+    durations: { ...config.durations, focus: 40 },
+    autoStartNext: true,
+  };
+  const result = tickTimer(running, changed, end).state;
+  expect(result.receipt.ms).toBe(25 * 60000);
+  const next = tickTimer(result, changed, end + 300000).state;
+  expect(next.focusMs).toBe(40 * 60000);
+});
+test("a completed break restores parked focus with its original link and remaining time", () => {
+  const parked = switchMode(running, config, "short", start + 60000);
+  const rest = startTimer(parked, start + 60000);
+  const back = tickTimer(rest, config, start + 360000).state;
+  expect(back.status).toBe("paused");
+  expect(back.remainingMs).toBe(24 * 60000);
+  const next = startTimer(back, start + 360000, { task: "unrelated" });
+  expect(tickTimer(next, config, next.endAt).state.receipt).toMatchObject({
+    task: "a",
+    ms: 25 * 60000,
+  });
+});
+
+test("invalid calendar entries and non-numeric estimates are rejected", () => {
+  for (const patch of [
+    { date: "2026-02-31" },
+    { time: "25:20" },
+    { estimate: [5] },
+  ]) {
+    expect(() =>
+      readBackup(backup(initial, [{ id: "1", text: "Learn", ...patch }])),
+    ).toThrow();
+  }
+});
+test("import cannot replace a temporarily parked session", () => {
+  const store = {
+    getItem: () => JSON.stringify({ status: "idle", saved: { focus: 60000 } }),
+  };
+  expect(() => restore(store, { data: initial, tasks: [] })).toThrow(
+    "Timer active",
+  );
+});

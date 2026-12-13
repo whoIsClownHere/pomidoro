@@ -4,3 +4,8 @@ CLAUDE.md
 node_modules/
 dist/
 *.tsbuildinfo
+.firebase/
+*-debug.log*
+playwright-report/
+test-results/
+test-output/

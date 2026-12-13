@@ -15,7 +15,10 @@ export function backup(data, tasks) {
 const string = (v) => typeof v === "string";
 const nonnegative = (v) => Number.isFinite(v) && v >= 0;
 const date = (v) =>
-  string(v) && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v));
+  string(v) &&
+  /^\d{4}-\d\d-\d\d$/.test(v) &&
+  Number.isFinite(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 10) === v;
 const list = (value, check) => Array.isArray(value) && value.every(check);
 const weekdays = (days) =>
   days === undefined ||
@@ -32,7 +35,12 @@ const item = (v) =>
   ["time", "notes", "habit", "goal", "completedOn", "series", "step"].every(
     (key) => v[key] == null || string(v[key]),
   ) &&
-  (!v.estimate || nonnegative(Number(v.estimate)));
+  (!v.completedOn || date(v.completedOn)) &&
+  (!v.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time)) &&
+  (v.done == null || typeof v.done === "boolean") &&
+  (!v.estimate ||
+    ((string(v.estimate) || typeof v.estimate === "number") &&
+      nonnegative(Number(v.estimate))));
 const habit = (h) =>
   rule(h) &&
   ["min", "times", "pages"].includes(h.unit) &&
@@ -83,7 +91,11 @@ export function restore(storage, { data, tasks }) {
   const keys = [workspaceKey, tasksKey, timerKey];
   const before = keys.map((k) => storage.getItem(k));
   const timer = JSON.parse(before[2] || "null");
-  if (timer?.status && timer.status !== "idle") throw Error("Timer active");
+  if (
+    (timer?.status && timer.status !== "idle") ||
+    Object.keys(timer?.saved || {}).length
+  )
+    throw Error("Timer active");
   const next = [JSON.stringify(data), JSON.stringify({ tasks, hidden: false })];
   if (timer)
     next.push(

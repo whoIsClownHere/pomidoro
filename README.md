@@ -1,12 +1,18 @@
-# 🍅 Pomodoro
+# Pomodoro Classic
 
-A calm, themeable Pomodoro timer with a built-in task list — plain static files, no install or account required for local use.
+[Запуск и подключение Firebase на русском](docs/START.md) · [Download this branch](https://github.com/whoIsClownHere/pomidoro/archive/refs/heads/productivity-os.zip)
 
-## Productivity workspace · daily planning
+Open `index.html` for local use. To use sync, run `npm start` with Node.js and open [localhost:4173](http://localhost:4173). The static build is included. No dependency installation is needed to run it.
 
-Download the productivity-os branch, unpack it and open index.html. The published Pages site still runs main.
+![Classic with sample data](docs/Classic.png)
 
-- Open the panel icon beside the clock or press Cmd/Ctrl + K to search.
+## Daily planning
+
+- Select a task in Today beside the clock. Choose the linked habit and follow it to its goal. Click the estimate to change a link. On a narrow screen, use Tasks to open the list.
+- Start focus to hide the list. Pause to see it again. At completion, the receipt shows the recorded time. Finish task and Undo change the task independently of the session.
+- [Goal details](docs/Goal.png) · [Phone](docs/Phone.png)
+
+- Open the panel icon in the top left or press Cmd/Ctrl + K to search.
 - Use Today → Customize to move, hide or resize widgets and choose the opening screen. Narrow screens use a single column.
 - Add a goal, a daily habit attached to the goal, then a task linked to that habit. Start focus from the row. The selected work is captured when the timer starts. A completed session adds minutes to the linked records once. Tasks and goals stay open until checked manually.
 - **Today and Focus** include unscheduled work, overdue items and tasks for today. Completed tasks stay visible on the day you finish them. Use the button after a focus session to finish the linked task or leave it open. Hiding the task panel keeps all tasks.
@@ -23,26 +29,18 @@ In Planner, choose an hour to create a task. Drag a block to a new time in 15-mi
 
 ### Optional Google sync
 
-1. Use a trusted HTTPS host or run `npm ci` and `npm run dev` on localhost. Google sign-in is unavailable for a file opened directly. Keep a JSON export before changing origins.
-2. In Cloud, load Google sign-in, choose your account and enter a unique passphrase of at least 12 characters. Store it separately. There is no recovery for a lost passphrase. On first use, choose Enable sync to upload your local workspace.
+1. Use HTTPS or `npm start`. If switching origins, export a JSON copy first. See the [Firebase checklist and scoped rules](docs/START.md).
+2. Open Cloud and choose Sign in with Google. Use a unique passphrase of 12 or more characters. Confirm it on first use and store it safely. A lost passphrase cannot be recovered. Check cloud copy and choose Enable sync to upload the first workspace.
 3. On another device use the same account and passphrase, then select Use cloud copy. Local and cloud snapshots replace one another without merging. Export both copies before resolving a conflict if both contain work you need.
 4. Changes upload after one second of inactivity. Wait for Synced before closing. Incoming edits pause uploads. Select Refresh cloud and compare copies before choosing one. This syncs the workspace including completed sessions, leaving active countdowns and settings local. Sign-in and the key last only for the open tab. Disconnecting does not erase local data.
 
-**Host setup.** The shipped client uses the public Firebase web configuration from Habit Tracker. The project owner needs to enable Google authentication, authorize the app hostname and verify Firestore owner-only access to `users/{uid}/habitData/pomidoro-v1`. The app never reads or writes the Hendle document named `main`. No production backend changes are included. Review overlapping permissions before deploying rules. A narrow rule for this document inside the existing database documents block is:
-
-```
-match /users/{userId}/habitData/pomidoro-v1 {
-  allow get: if request.auth != null && request.auth.uid == userId;
-  allow create, update: if request.auth != null && request.auth.uid == userId
-    && request.resource.data.ownerUid == userId;
-}
-```
+**Host setup.** The bundled client uses Habit Tracker’s public Firebase configuration. It only accesses `users/{uid}/habitData/pomidoro-v1`. Verify Google sign-in and owner-only access before uploading personal data. Preserve the rules for existing applications. The complete rules file here is for the emulator only.
 
 Workspace JSON is encrypted with AES-GCM and a passphrase-derived key before upload. The current implementation uses one document capped at 950,000 base64 payload characters. The tests cover encryption, scheduling and revision checks. Real Google OAuth and production access rules require a hosted account test.
 
 ### Moving a workspace
 
-Open Today → Customize → Export JSON in this version before switching copies. Choose Import JSON in the destination and check the totals before replacing data. Import replaces the workspace, so export the destination first if you want to keep it. Backups include tasks, goals, habits, session history and layout. Timer preferences and active countdowns stay on the original device. A copy downloaded before this feature cannot export a backup. To retain its data, first open the updated app at the same original path in the same browser if supported.
+Open Cloud → Export JSON in this version before switching copies. Choose Import JSON in the destination and check the totals before replacing data. Import replaces the workspace, so export the destination first if you want to keep it. Backups include tasks, goals, habits, session history and layout. Timer preferences and active countdowns stay on the original device. A copy downloaded before this feature cannot export a backup. To retain its data, first open the updated app at the same original path in the same browser if supported.
 
 - A browser profile stores its own data. Use one tab at a time. A downloaded copy cannot access the storage of the hosted site. Use JSON to move a local workspace into a hosted version. Importing Hendle records is not supported.
 
@@ -103,39 +101,33 @@ Every theme has its own accent color: pick a preset (Tomato, Orange, Yellow, Gre
 | `1` / `2` / `3` | Focus / Short break / Long break |
 | `T` | Edit tasks |
 
-## Getting started
+## Development and verification
 
-No build step is needed.
+Use Node.js 22 or 24 and Java 21 for the Firebase emulators.
 
 ```bash
-git clone -b productivity-os https://github.com/whoIsClownHere/pomidoro.git
-cd pomidoro
-open index.html        # macOS — or just double-click the file
+npm ci
+npm run build
+npm test
+npx playwright install chromium
+npm run test:e2e
+npm run test:db
 ```
 
-To host it, upload `index.html` together with the `assets/` folder to any static host (GitHub Pages, Netlify, Vercel). For GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / root**.
+The build refreshes `assets/app.js` and the lazy Google client in `assets/sync.js`. It creates a static copy under `dist/`. The browser tests run against that code served from the repository root. Run them after rebuilding. Set `CHROMIUM_PATH` only when using a custom Chromium binary.
+
+The database suite uses the demo project with local Auth and Firestore services. The browser test uses a test-only Google credential in two independent profiles. Production Google OAuth, the user’s device and deployed permissions require separate verification. The test build is intercepted in the browser and never copied into the production assets.
+
+Deploy only the contents of `dist/` when publishing a static build. Keep the existing origin for access to previously saved local data.
 
 ## Privacy
 
 Default storage is local to this browser. Timer state, tasks and all settings are saved in `localStorage` (under keys starting with `pomodoro-classic:`). The "Completed" counter is kept in `sessionStorage`, so it lasts only for the open tab. Cloud is opt-in. Loading Google sign-in contacts Firebase. Enabling sync sends an encrypted workspace and account metadata to Firestore. Local data and JSON exports are unencrypted.
 
-## Built with
+## Code map
 
-Run `npm ci`, `npm test` and `npm run build` to regenerate assets/app.js. Serve the repository root or open index.html directly. Rebuild after editing JS or JSX.
-
-- `src/Focus.jsx` and `src/engine.js` recover the latest timer from the distributed bundle. Some internal identifiers remain abbreviated.
-- `src/Workspace.jsx` and `src/Planning.jsx` contain the workspace, planner, habit history and editor.
-- `src/backup.js` validates and restores local workspace exports.
-- `src/model.js` handles session attribution and habit progress.
-- `assets/workspace.css` styles the workspace.
-
-- `index.html` — the page shell
-- `assets/app.js` — the app code (minified)
-- `assets/style.css` — all styles
-- `assets/fonts/` — Manrope, JetBrains Mono, Caveat, Playfair Display and Nunito (`.woff2` + `.woff`)
-
-It still opens straight from disk (no server needed). Works on desktop and mobile.
-
-## License
-
-No license yet. Add one (for example MIT) if you want others to reuse the code.
+- `src/Focus.jsx`, `src/engine.js` and `src/DayPanel.jsx` handle the timer, task list and session receipts.
+- `src/Workspace.jsx`, `src/Planning.jsx`, `src/Timeline.jsx` and `src/Goals.jsx` contain the connected views.
+- `src/model.js` and `src/schedule.js` calculate attribution, schedules, milestones and progress.
+- `src/backup.js`, `src/Cloud.jsx`, `src/cloud.js` and `src/firebase-client.js` manage import, encryption and sync.
+- `assets/classic.css` extends the original timer and workspace styles.

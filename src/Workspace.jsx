@@ -2,7 +2,7 @@ import { useCloud, CloudPanel } from "./Cloud";
 import { Timeline, Recurrence, validTime } from "./Timeline";
 import { GoalPlan } from "./Goals";
 import { expandTask } from "./schedule";
-import { workspaceKey as KEY } from "./backup";
+import { restore, workspaceKey as KEY } from "./backup";
 import {
   BackupPanel,
   Week,
@@ -50,6 +50,8 @@ const load = () => {
 export function useDesk(tasks) {
   const [data, set] = useState(load);
   const [page, go] = useState(data.home ? "Today" : "");
+  const [editing, edit] = useState(null);
+  const [goalId, selectGoal] = useState("");
   const [error, fail] = useState(false);
   useEffect(() => {
     try {
@@ -64,6 +66,18 @@ export function useDesk(tasks) {
     data,
     set,
     page,
+    goalId,
+    selectGoal,
+    editing,
+    edit,
+    editTask(task) {
+      go("Today");
+      edit(task);
+    },
+    openGoal(id) {
+      selectGoal(id);
+      go("Goals");
+    },
     go,
     habits,
     error,
@@ -72,7 +86,9 @@ export function useDesk(tasks) {
 }
 
 function Meter({ value, max }) {
-  return <progress value={Math.min(max, value)} max={max} />;
+  return (
+    <progress aria-label="Progress" value={Math.min(max, value)} max={max} />
+  );
 }
 
 export function Workspace({ desk, tasks, timer }) {
@@ -81,6 +97,7 @@ export function Workspace({ desk, tasks, timer }) {
   const goals = items.filter((i) => i.kind === "Goal");
   const all = [...tasks.all, ...items];
   const cloud = useCloud(data, tasks.all, (snapshot) => {
+    restore(localStorage, snapshot);
     timer.clearReceipt();
     edit(null);
     openGoal("");
@@ -88,9 +105,9 @@ export function Workspace({ desk, tasks, timer }) {
     customize(false);
     set(snapshot.data);
     tasks.update(() => snapshot.tasks);
+    tasks.setHidden(false);
   });
-  const [goalId, openGoal] = useState("");
-  const [editing, edit] = useState(null);
+  const { goalId, selectGoal: openGoal, editing, edit } = desk;
   const [custom, customize] = useState(false);
   const [query, search] = useState("");
   const [selected, select] = useState("");
@@ -157,6 +174,14 @@ export function Workspace({ desk, tasks, timer }) {
     edit(null);
   }
   function start(entry) {
+    if (
+      !busy &&
+      !entry.kind &&
+      !entry.done &&
+      tasks.current &&
+      dueToday(entry, today)
+    )
+      tasks.move(entry.id, tasks.current.id, false);
     if (timer.real.status === "idle" && !timer.parked.focus)
       timer.beginFocus(context(entry, habits));
     navigate("");
@@ -343,7 +368,7 @@ export function Workspace({ desk, tasks, timer }) {
               />
               <small>
                 {g.steps.filter((s) => s.done).length} of {g.steps.length}{" "}
-                milestones
+                {g.steps.length === 1 ? "milestone" : "milestones"}
               </small>
             </>
           )}
@@ -351,7 +376,8 @@ export function Workspace({ desk, tasks, timer }) {
             <>
               <Meter max={children.length} value={done} />
               <small>
-                {done} of {children.length} tasks done
+                {done} of {children.length}{" "}
+                {children.length === 1 ? "task" : "tasks"} done
               </small>
             </>
           )}
@@ -390,6 +416,12 @@ export function Workspace({ desk, tasks, timer }) {
   const finished = tasks.all
     .filter((t) => t.done)
     .sort((a, b) => (b.completedOn || "").localeCompare(a.completedOn || ""));
+  const peak = Math.max(
+    1,
+    ...Array.from({ length: 7 }, (_, i) =>
+      minutes(sessions, "date", offset(today, -i)),
+    ),
+  );
   const cards = {
     Tasks: () => (
       <>
@@ -455,11 +487,13 @@ export function Workspace({ desk, tasks, timer }) {
             const day = offset(today, i - 6);
             const total = fmt(minutes(sessions.filter((s) => s.date === day)));
             return (
-              <div key={day} title={day + " · " + total + " min"}>
+              <div
+                key={day}
+                data-today={day === today}
+                title={day + " · " + total + " min"}
+              >
                 <small>{total}</small>
-                <i
-                  style={{ height: Math.max(3, Math.min(total / 180, 1) * 48) }}
-                />
+                <i style={{ height: Math.max(3, (total / peak) * 74) }} />
                 <small>
                   {new Date(day + "T12:00").toLocaleDateString("en-US", {
                     weekday: "short",
@@ -470,7 +504,12 @@ export function Workspace({ desk, tasks, timer }) {
           })}
         </div>
         {page === "Insights" && (
-          <Breakdown goals={goals} today={today} sessions={sessions} />
+          <Breakdown
+            onGoal={desk.openGoal}
+            goals={goals}
+            today={today}
+            sessions={sessions}
+          />
         )}
         {(page === "Insights" ? sessions : daily.slice(0, 3)).map((s) => (
           <div className="row" key={s.at}>
@@ -487,16 +526,27 @@ export function Workspace({ desk, tasks, timer }) {
   };
   function card(title) {
     return (
-      <section key={title} className={wide.includes(title) ? "wide" : ""}>
+      <section
+        key={title}
+        data-section={title}
+        className={wide.includes(title) ? "wide" : ""}
+      >
         <header>
           <h2>
-            {page !== title
-              ? title
-              : title === "Goals"
-                ? "Long-term goals"
-                : title === "Habits"
-                  ? "Daily check-in"
-                  : "Today’s focus"}
+            {page === "Today" && title !== "Tasks" ? (
+              <button className="section-link" onClick={() => navigate(title)}>
+                {title}
+                <span aria-hidden="true"> ›</span>
+              </button>
+            ) : page !== title ? (
+              title
+            ) : title === "Goals" ? (
+              "Long-term goals"
+            ) : title === "Habits" ? (
+              "Daily check-in"
+            ) : (
+              "Today’s focus"
+            )}
           </h2>
           {title !== "Insights" && (
             <button
@@ -572,6 +622,7 @@ export function Workspace({ desk, tasks, timer }) {
   return (
     <dialog
       className="desk"
+      aria-label="Workspace"
       ref={dialog}
       onCancel={(ev) => {
         ev.preventDefault();
@@ -579,9 +630,13 @@ export function Workspace({ desk, tasks, timer }) {
       }}
     >
       {page && (
-        <div className="shell">
+        <div className="shell" data-page={page}>
           <header className="mast">
-            <button onClick={() => navigate("")} className="return">
+            <button
+              onClick={() => navigate("")}
+              className="return"
+              aria-label="Back to timer"
+            >
               ‹ {timer.real.mode === "focus" ? "Focus" : "Break"} ·{" "}
               {timer.bg?.clock || timer.clock}
             </button>
@@ -600,7 +655,12 @@ export function Workspace({ desk, tasks, timer }) {
             <input
               ref={input}
               type="search"
-              placeholder="Search  ⌘ K"
+              aria-label="Search tasks, habits and goals"
+              placeholder={
+                /Mac|iPhone|iPad/.test(navigator.platform)
+                  ? "Search  ⌘ K"
+                  : "Search  Ctrl K"
+              }
               value={query}
               onChange={(e) => {
                 if (page === "Cloud") go("Today");
@@ -618,7 +678,7 @@ export function Workspace({ desk, tasks, timer }) {
               + Add
             </button>
           </header>
-          <nav>
+          <nav aria-label="Workspace sections">
             {pages.map((name) => (
               <button
                 key={name}
@@ -632,8 +692,10 @@ export function Workspace({ desk, tasks, timer }) {
               className="cloud-link"
               aria-pressed={page === "Cloud"}
               aria-label="Cloud"
+              data-sync={cloud.status}
               onClick={() => navigate("Cloud")}
             >
+              <span className="sync-dot" aria-hidden="true" />
               {cloud.status}
             </button>
           </nav>
@@ -641,10 +703,20 @@ export function Workspace({ desk, tasks, timer }) {
             <p role="alert">Storage full. Changes may not persist.</p>
           )}
           {page === "Cloud" ? (
-            <CloudPanel
-              cloud={cloud}
-              busy={busy || Object.keys(timer.parked).length}
-            />
+            <>
+              <CloudPanel
+                cloud={cloud}
+                busy={busy || Object.keys(timer.parked).length}
+              />
+              <section className="backup-wrap">
+                <BackupPanel
+                  data={data}
+                  tasks={tasks.all}
+                  busy={!!busy || !!Object.keys(timer.parked).length}
+                  connected={!!cloud.account}
+                />
+              </section>
+            </>
           ) : (
             form || (
               <>
@@ -766,6 +838,7 @@ export function Workspace({ desk, tasks, timer }) {
                           data={data}
                           tasks={tasks.all}
                           busy={busy || Object.keys(timer.parked).length > 0}
+                          connected={!!cloud.account}
                         />
                       </section>
                     )}
@@ -872,6 +945,7 @@ function Editor({ item, goals, habits, save, cancel, remove, stop }) {
           <label>
             Daily target
             <input
+              max="999999"
               required
               min="1"
               {...field("target", "number")}

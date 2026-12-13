@@ -27,6 +27,7 @@ function startTimer(e, t, link) {
     ...e,
     status: "running",
     endAt: t + n,
+    focusMs: e.mode === "focus" && e.status === "idle" ? n : e.focusMs,
     focusLink: e.mode === "focus" && e.status === "idle" ? link : e.focusLink,
     lastFinished: null,
   };
@@ -56,7 +57,7 @@ function withoutMode(o, k) {
   const r = {
     ...o,
   };
-  return delete r[k], r;
+  return (delete r[k], r);
 }
 function switchMode(s, c, m, now) {
   let v = s.saved || {};
@@ -109,15 +110,16 @@ function finishTimer(e, t, n) {
     l = e.mode === "focus";
   let s = l ? e.cycleCount + 1 : e.cycleCount;
   e.mode === "long" && (s = 0);
+  const parked = e.saved?.[r];
   const i = {
     ...e,
     mode: r,
-    status: "idle",
+    status: parked ? "paused" : "idle",
     endAt: null,
-    remainingMs: durationMs(t, r),
+    remainingMs: parked || durationMs(t, r),
     cycleCount: s,
     receipt: l
-      ? { ...e.focusLink, at: e.endAt, ms: durationMs(t, "focus") }
+      ? { ...e.focusLink, at: e.endAt, ms: e.focusMs ?? durationMs(t, "focus") }
       : e.receipt,
     totalCompleted: l ? e.totalCompleted + 1 : e.totalCompleted,
     lastFinished: {
@@ -132,15 +134,16 @@ function finishTimer(e, t, n) {
   return {
     ...i,
     status: "running",
-    endAt: u + durationMs(t, r),
+    focusMs: !l && !parked ? i.remainingMs : e.focusMs,
+    endAt: u + i.remainingMs,
     lastFinished: null,
   };
 }
 function tickTimer(e, t, n) {
   let r = e,
     l = 0;
-  for (; r.status === "running" && r.endAt != null && r.endAt <= n && l < 20; )
-    (r = finishTimer(r, t, n)), l++;
+  for (; r.status === "running" && r.endAt != null && r.endAt <= n && l < 20;)
+    ((r = finishTimer(r, t, n)), l++);
   return {
     state: r,
     finished: l,

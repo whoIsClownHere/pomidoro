@@ -3,6 +3,24 @@ import { backup, readBackup } from "./backup";
 import { derive, seal, unseal, loadGoogle, saltForWorkspace } from "./cloud";
 
 function describe(error) {
+  if (
+    error.code === "auth/popup-closed-by-user" ||
+    error.code === "auth/cancelled-popup-request"
+  )
+    return "Sign-in cancelled. Your local data is unchanged.";
+  if (error.code === "auth/internal-error")
+    return "Google sign-in could not load. Check the connection or content blockers, then retry.";
+  if (error.name === "TypeError" && /import|module|fetch/i.test(error.message))
+    return "Sign-in could not load. Check your connection and retry.";
+  if (error.code === "auth/popup-blocked")
+    return "Allow the sign-in window for this site, then try again.";
+  if (error.code === "auth/operation-not-allowed")
+    return "Enable the Google sign-in provider in Firebase Authentication.";
+  if (
+    error.code === "unavailable" ||
+    error.code === "auth/network-request-failed"
+  )
+    return "Connection lost. Changes are still on this device. Reconnect and try again.";
   if (error.code === "permission-denied")
     return "Firestore denied access. Check the owner rules for the Pomidoro document.";
   if (error.code === "auth/unauthorized-domain")
@@ -39,14 +57,23 @@ export function useCloud(data, tasks, apply) {
       wait(false);
     }
   }
-  async function unlock(pass) {
+  async function unlock(pass, confirmation) {
     const doc = await account.read();
+    if (!doc && !account.first) {
+      sign({ ...account, first: true });
+      throw Error("No cloud copy found. Confirm a new passphrase.");
+    }
+    if (!doc && pass !== confirmation)
+      throw Error("Passphrases don’t match. Try again.");
     const salt = doc ? doc.salt : saltForWorkspace();
     const key = await derive(pass, salt);
     await inspect(key, salt, doc);
   }
   async function inspect(key, salt, doc) {
-    if (doc && (!doc.version || doc.salt !== salt))
+    if (
+      doc &&
+      (doc.ownerUid !== account.uid || !doc.version || doc.salt !== salt)
+    )
       throw Error("Unknown cloud copy. Disconnect and check your account.");
     const snapshot = doc
       ? readBackup(await unseal(doc, key, account.uid))
@@ -96,6 +123,15 @@ export function useCloud(data, tasks, apply) {
     return () => clearTimeout(handle);
   }, [local, changed, sync, waiting, error]);
   const pending = sync?.enabled && sync.text !== local;
+  useEffect(() => {
+    if (!pending && !waiting) return;
+    const handle = (e) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", handle);
+    return () => window.removeEventListener("beforeunload", handle);
+  }, [pending, waiting]);
   const status = error
     ? "Check sync"
     : changed
@@ -118,15 +154,26 @@ export function useCloud(data, tasks, apply) {
         const login = await loadGoogle();
         prepare(() => login);
       }),
-    login: () => run(async () => sign(await connect())),
-    unlock: (pass) => run(() => unlock(pass)),
+    login: () =>
+      run(async () => {
+        const user = await connect();
+        try {
+          const first = !(await user.read());
+          sign({ ...user, first });
+        } catch (error) {
+          await user.close();
+          throw error;
+        }
+      }),
+    unlock: (pass, confirmation) => run(() => unlock(pass, confirmation)),
     refresh: () =>
       run(async () => inspect(sync.key, sync.salt, await account.read())),
     upload: () => run(push),
-    download: () => {
-      apply(sync.snapshot);
-      set({ ...sync, enabled: true });
-    },
+    download: () =>
+      run(async () => {
+        apply(sync.snapshot);
+        set({ ...sync, enabled: true });
+      }),
     logout: () =>
       run(async () => {
         await account.close();
@@ -141,17 +188,36 @@ export function CloudPanel({ cloud, busy }) {
   const { sync, waiting, account, error, changed } = cloud;
   const locked = location.protocol === "file:" || !window.isSecureContext;
   const copy = sync?.snapshot;
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    if (online && !locked && !cloud.connect && !waiting && !error)
+      cloud.prepare();
+  }, [online, locked, cloud.connect, waiting, error]);
+  useEffect(() => {
+    const check = () => setOnline(navigator.onLine);
+    window.addEventListener("online", check);
+    window.addEventListener("offline", check);
+    return () => {
+      window.removeEventListener("online", check);
+      window.removeEventListener("offline", check);
+    };
+  }, []);
   return (
     <section className="cloud-panel">
       <header>
         <h2>Google sync</h2>
         <small>{account?.email || "Local workspace"}</small>
       </header>
+      {!online && (
+        <p role="status">
+          Offline. Keep working locally and refresh after reconnecting.
+        </p>
+      )}
       {locked ? (
         <p>
-          Cloud sync needs the app on HTTPS or localhost. Run npm ci and then
-          npm run dev in the project directory, or keep using local backups in
-          Today → Customize.
+          Your data stays in this browser. To use Google sync, open the HTTPS
+          site or run <code>npm start</code> from the project folder. You can
+          use a backup below to move your data.
         </p>
       ) : (
         <>
@@ -163,10 +229,14 @@ export function CloudPanel({ cloud, busy }) {
               </p>
               <button
                 className="solid"
-                disabled={waiting}
+                disabled={waiting || !online}
                 onClick={cloud.connect ? cloud.login : cloud.prepare}
               >
-                {cloud.connect ? "Sign in with Google" : "Load Google sign-in"}
+                {cloud.connect
+                  ? "Sign in with Google"
+                  : waiting
+                    ? "Preparing sign-in…"
+                    : "Retry sign-in"}
               </button>
             </>
           ) : (
@@ -175,7 +245,10 @@ export function CloudPanel({ cloud, busy }) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    cloud.unlock(e.currentTarget.elements.pass.value);
+                    cloud.unlock(
+                      e.currentTarget.elements.pass.value,
+                      e.currentTarget.elements.repeat?.value,
+                    );
                   }}
                 >
                   <label>
@@ -188,12 +261,26 @@ export function CloudPanel({ cloud, busy }) {
                       required
                     />
                   </label>
+                  {account.first && (
+                    <label>
+                      Confirm passphrase
+                      <input
+                        name="repeat"
+                        type="password"
+                        required
+                        minLength="12"
+                        autoComplete="new-password"
+                      />
+                    </label>
+                  )}
                   <small>
                     Use a unique passphrase of at least 12 characters. Keep it
                     safe and use it on both devices. It cannot be recovered.
                     Never enter your Google password here.
                   </small>
-                  <button disabled={waiting}>Check cloud copy</button>
+                  <button disabled={waiting || !online}>
+                    Check cloud copy
+                  </button>
                 </form>
               ) : (
                 <>
@@ -203,6 +290,7 @@ export function CloudPanel({ cloud, busy }) {
                     </p>
                   ) : sync.enabled ? (
                     <p>
+                      {cloud.status === "Synced" ? "Up to date." : cloud.status}{" "}
                       Changes upload automatically while this tab is open.
                       Review incoming changes before applying them here.
                     </p>
@@ -213,7 +301,7 @@ export function CloudPanel({ cloud, busy }) {
                           Cloud copy · {copy.tasks.length} tasks,{" "}
                           {copy.data.items.length} habits and goals,{" "}
                           {copy.data.sessions.length} sessions. Choose which
-                          version to keep. Export a backup in Today → Customize
+                          version to keep. Export a backup in the panel below
                           first.
                         </p>
                       ) : (
@@ -239,7 +327,7 @@ export function CloudPanel({ cloud, busy }) {
                           </button>
                         )}
                         <button
-                          disabled={waiting}
+                          disabled={waiting || !online}
                           onClick={() => {
                             if (
                               !copy ||
@@ -260,7 +348,7 @@ export function CloudPanel({ cloud, busy }) {
                       )}
                     </>
                   )}
-                  <button disabled={waiting} onClick={cloud.refresh}>
+                  <button disabled={waiting || !online} onClick={cloud.refresh}>
                     Refresh cloud
                   </button>
                 </>
