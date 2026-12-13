@@ -109,7 +109,7 @@ html:has(.desk[open]) {
   gap: 18px;
   align-items: start;
 }
-.desk .wide {
+.desk main .wide {
   grid-column: 1/-1;
 }
 .desk section,
@@ -515,4 +515,188 @@ html:has(.desk[open]) {
 }
 .desk :is(.quick, .row, .related) input:not([type="checkbox"]) {
   max-width: 100%;
+}
+
+.desk .day-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 16px;
+}
+.desk .hour-grid {
+  position: relative;
+  margin-top: 22px;
+}
+.desk .slot {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  height: 64px;
+  padding: 5px 0 38px;
+  text-align: left;
+  background: transparent;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.desk .slot:hover,
+.desk .slot.over {
+  background: var(--wash);
+}
+.desk .blocks {
+  position: absolute;
+  inset: 0 0 0 46px;
+  pointer-events: none;
+}
+.desk .block {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--bg), var(--accent) 13%);
+  overflow: hidden;
+  gap: 3px;
+}
+.desk .block.overlap {
+  border-left-style: dashed;
+  background: color-mix(in srgb, var(--bg), var(--accent) 21%);
+}
+.desk .block.complete {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+.desk .block-label {
+  border: 0;
+  background: none;
+  text-align: left;
+  display: grid;
+  padding: 0 7px;
+  flex: 1;
+  cursor: grab;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.desk .block-label :is(b, span) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.desk .block-label span {
+  font-size: 11px;
+  font-weight: 500;
+}
+.desk .short .block-label {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+.desk .block .play {
+  width: 28px;
+  height: 28px;
+  margin-right: 5px;
+}
+.desk .clash {
+  font-size: 13px;
+  border-left: 3px solid var(--accent);
+  padding-left: 9px;
+  overflow-wrap: anywhere;
+}
+.desk .timeline > header {
+  margin-bottom: 8px;
+}
+.desk .related .outcome,
+.desk .outlook {
+  padding: 16px;
+  background: var(--wash);
+  border-radius: 14px;
+  min-width: 0;
+}
+.desk .outlook b {
+  display: block;
+  font-size: 19px;
+  margin: 4px 0;
+  letter-spacing: -0.03em;
+}
+.desk .related .outcome > header label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.desk .outcome > button {
+  margin-top: 10px;
+}
+.desk .notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.desk .late {
+  color: var(--accent);
+}
+.desk .related h3 {
+  margin: 16px 0 4px;
+}
+.desk .all-goals {
+  margin-top: 16px;
+}
+.desk .day-layout .row {
+  gap: 6px;
+}
+.desk .day-layout .row .grow {
+  min-width: 0;
+}
+@media (max-width: 840px) {
+  .desk .day-layout {
+    grid-template-columns: 100%;
+  }
+  .desk .outcome .row {
+    flex-wrap: wrap;
+  }
+  .desk .related .outcome {
+    padding: 10px;
+  }
+  .desk .outcome form {
+    padding: 10px;
+  }
+  .desk .outcome form header {
+    flex-wrap: wrap;
+  }
+}
+.desk .cloud-link {
+  margin-left: auto;
+}
+.desk .cloud-panel {
+  margin: 28px auto;
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+.desk .cloud-panel .tools,
+.desk .cloud-panel header {
+  flex-wrap: wrap;
+}
+.desk .cloud-panel button {
+  margin: 8px 10px 8px 0;
+}
+.desk .cloud-panel [role="alert"] {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+@media (max-width: 700px) {
+  .desk nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .desk .cloud-link {
+    margin-left: 0;
+  }
+  .desk .cloud-panel button {
+    white-space: normal;
+  }
+  .desk .timeline > header {
+    flex-wrap: wrap;
+  }
 }

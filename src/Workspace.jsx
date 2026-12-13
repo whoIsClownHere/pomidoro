@@ -1,3 +1,7 @@
+import { useCloud, CloudPanel } from "./Cloud";
+import { Timeline, Recurrence, validTime } from "./Timeline";
+import { GoalPlan } from "./Goals";
+import { expandTask } from "./schedule";
 import { workspaceKey as KEY } from "./backup";
 import {
   BackupPanel,
@@ -5,7 +9,6 @@ import {
   QuickTask,
   HabitHistory,
   RuleEditor,
-  Milestones,
   Breakdown,
 } from "./Planning";
 import {
@@ -77,6 +80,16 @@ export function Workspace({ desk, tasks, timer }) {
   const { items, sessions, order, wide, hidden } = data;
   const goals = items.filter((i) => i.kind === "Goal");
   const all = [...tasks.all, ...items];
+  const cloud = useCloud(data, tasks.all, (snapshot) => {
+    timer.clearReceipt();
+    edit(null);
+    openGoal("");
+    search("");
+    customize(false);
+    set(snapshot.data);
+    tasks.update(() => snapshot.tasks);
+  });
+  const [goalId, openGoal] = useState("");
   const [editing, edit] = useState(null);
   const [custom, customize] = useState(false);
   const [query, search] = useState("");
@@ -89,6 +102,7 @@ export function Workspace({ desk, tasks, timer }) {
   const update = (patch) => set((old) => ({ ...old, ...patch }));
   function navigate(name) {
     go(name);
+    openGoal("");
     select("");
     edit(null);
     customize(false);
@@ -133,7 +147,12 @@ export function Workspace({ desk, tasks, timer }) {
         entry = reviseHabit(previous, entry, today);
     }
     if (entry.kind) update({ items: apply(items) });
-    else tasks.update(apply);
+    else if (!entry.id) {
+      const occurrences = expandTask(entry);
+      if (!occurrences.length) return;
+      tasks.update((list) => [...list, ...occurrences]);
+    } else tasks.update(apply);
+    if (entry.kind === "Goal" && !entry.id && page === "Goals") openGoal("");
     if (editing) dialog.current.scrollTop = 0;
     edit(null);
   }
@@ -207,6 +226,7 @@ export function Workspace({ desk, tasks, timer }) {
                   : (!t.done && t.date < today ? "Overdue · " : "") + t.date),
               t.estimate && t.estimate + " min planned",
               t.time,
+              t.series && "Repeats",
               ...links.map((i) => i.text),
               minutes(sessions, "task", t.id) > 0 &&
                 fmt(minutes(sessions, "task", t.id)) + " min",
@@ -285,6 +305,9 @@ export function Workspace({ desk, tasks, timer }) {
       </div>
     );
   }
+  const selectedGoal =
+    goals.find((g) => g.id === goalId) ||
+    (goals.length === 1 && goalId !== "list" ? goals[0] : null);
   function goalRow(g) {
     const children = tasks.all.filter((t) => context(t, habits).goal === g.id);
     const done = children.filter((t) => t.done).length;
@@ -292,7 +315,20 @@ export function Workspace({ desk, tasks, timer }) {
       <div className="row goal-row" key={g.id}>
         <div className="grow">
           <header>
-            {label(g)} {!g.done && play(g)}
+            {page === "Goals" && selectedGoal === g ? (
+              label(g)
+            ) : (
+              <button
+                className="label"
+                onClick={() => {
+                  navigate("Goals");
+                  openGoal(g.id);
+                }}
+              >
+                {g.text} ›
+              </button>
+            )}{" "}
+            {!g.done && play(g)}
           </header>{" "}
           {g.done && <small>✓ Achieved</small>}
           <small>
@@ -319,24 +355,23 @@ export function Workspace({ desk, tasks, timer }) {
               </small>
             </>
           )}
-          {page === "Goals" && (
-            <div className="related">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!g.done}
-                  onChange={() => save({ ...g, done: !g.done })}
-                />{" "}
-                Goal achieved
-              </label>
-              <Milestones goal={g} save={save} />
-              {children.map(taskRow)}
-              {habits.filter((h) => h.goal === g.id).map(habitRow)}
-              <button onClick={() => edit({ goal: g.id })}>+ Task</button>
-              <button onClick={() => edit({ kind: "Habit", goal: g.id })}>
-                + Habit
-              </button>
-            </div>
+          {page === "Goals" && selectedGoal === g && (
+            <GoalPlan
+              goal={g}
+              tasks={children}
+              taskRow={taskRow}
+              habits={habits}
+              habitRow={habitRow}
+              save={save}
+              edit={edit}
+              today={today}
+              sessions={sessions}
+              detach={(id) =>
+                tasks.update((list) =>
+                  list.map((t) => (t.step === id ? { ...t, step: "" } : t)),
+                )
+              }
+            />
           )}
         </div>
       </div>
@@ -394,9 +429,20 @@ export function Workspace({ desk, tasks, timer }) {
               : "Set a daily target. Focus minutes count automatically.",
           ),
     Goals: () =>
-      activeGoals.length
-        ? activeGoals.map(goalRow)
-        : empty("Choose a goal and connect your daily work."),
+      activeGoals.length ? (
+        page === "Goals" && selectedGoal ? (
+          <>
+            <button className="all-goals" onClick={() => openGoal("list")}>
+              ‹ All goals
+            </button>
+            {goalRow(selectedGoal)}
+          </>
+        ) : (
+          activeGoals.map(goalRow)
+        )
+      ) : (
+        empty("Choose a goal and connect your daily work.")
+      ),
     Insights: () => (
       <>
         <strong className="metric">{fmt(minutes(daily))} min</strong>
@@ -487,6 +533,24 @@ export function Workspace({ desk, tasks, timer }) {
     <Editor
       key={editing.id || "add"}
       item={editing}
+      stop={(task) => {
+        const future = tasks.all.filter(
+          (t) =>
+            t.series === task.series &&
+            !t.done &&
+            t.id !== task.id &&
+            t.date > task.date &&
+            t.date >= today,
+        );
+        if (!future.length) {
+          alert("No later open repeats.");
+          return;
+        }
+        if (confirm("Remove " + future.length + " later open repeats?")) {
+          tasks.update((list) => list.filter((t) => !future.includes(t)));
+          edit(null);
+        }
+      }}
       goals={goals}
       habits={habits}
       save={save}
@@ -539,13 +603,17 @@ export function Workspace({ desk, tasks, timer }) {
               placeholder="Search  ⌘ K"
               value={query}
               onChange={(e) => {
+                if (page === "Cloud") go("Today");
                 search(e.target.value);
                 edit(null);
               }}
             />
             <button
               className="solid"
-              onClick={() => edit(page === "Planner" ? { date } : {})}
+              onClick={() => {
+                if (page === "Cloud") go("Today");
+                edit(page === "Planner" ? { date } : {});
+              }}
             >
               + Add
             </button>
@@ -560,141 +628,169 @@ export function Workspace({ desk, tasks, timer }) {
                 {name}
               </button>
             ))}
+            <button
+              className="cloud-link"
+              aria-pressed={page === "Cloud"}
+              aria-label="Cloud"
+              onClick={() => navigate("Cloud")}
+            >
+              {cloud.status}
+            </button>
           </nav>
           {(desk.error || tasks.storageError) && (
             <p role="alert">Storage full. Changes may not persist.</p>
           )}
-          {form || (
-            <>
-              <header className="title">
-                <div>
-                  <small>
-                    {new Date(date + "T12:00").toLocaleDateString("en-US", {
-                      weekday: "long",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </small>
-                  <h1>{query ? "Search" : page}</h1>
-                </div>
-                {!query && page === "Today" && (
-                  <button onClick={() => customize(!custom)}>
-                    {custom ? "Done" : "Customize"}
-                  </button>
-                )}
-                {["Planner", "Habits"].includes(page) && (
-                  <input
-                    max={page === "Habits" ? today : undefined}
-                    aria-label="Day"
-                    type="date"
-                    value={date}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (
-                        !v ||
-                        (/^[0-9]{4}-/.test(v) &&
-                          (page !== "Habits" || v <= today))
-                      )
-                        select(v);
-                    }}
+          {page === "Cloud" ? (
+            <CloudPanel
+              cloud={cloud}
+              busy={busy || Object.keys(timer.parked).length}
+            />
+          ) : (
+            form || (
+              <>
+                <header className="title">
+                  <div>
+                    <small>
+                      {new Date(date + "T12:00").toLocaleDateString("en-US", {
+                        weekday: "long",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </small>
+                    <h1>{query ? "Search" : page}</h1>
+                  </div>
+                  {!query && page === "Today" && (
+                    <button onClick={() => customize(!custom)}>
+                      {custom ? "Done" : "Customize"}
+                    </button>
+                  )}
+                  {["Planner", "Habits"].includes(page) && (
+                    <input
+                      max={page === "Habits" ? today : undefined}
+                      aria-label="Day"
+                      type="date"
+                      value={date}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (
+                          !v ||
+                          (/^[0-9]{4}-/.test(v) &&
+                            (page !== "Habits" || v <= today))
+                        )
+                          select(v);
+                      }}
+                    />
+                  )}
+                </header>
+                {!query && page === "Planner" && (
+                  <Week
+                    today={today}
+                    date={date}
+                    tasks={tasks.all}
+                    select={select}
+                    sessions={sessions}
+                    move={shift}
                   />
                 )}
-              </header>
-              {!query && page === "Planner" && (
-                <Week
-                  today={today}
-                  date={date}
-                  tasks={tasks.all}
-                  select={select}
-                  sessions={sessions}
-                  move={shift}
-                />
-              )}
-              {query ? (
-                <section>
-                  {all
-                    .filter((i) =>
-                      i.text.toLowerCase().includes(query.toLowerCase()),
-                    )
-                    .map((i) => (
-                      <div className="row" key={i.id}>
-                        <small>{i.kind || "Task"}</small>
-                        {label(i)}
-                        {play(i)}
-                      </div>
-                    ))}
-                  {!all.some((i) =>
-                    i.text.toLowerCase().includes(query.toLowerCase()),
-                  ) && empty("No matches")}
-                </section>
-              ) : page === "Today" ? (
-                <>
-                  {custom && (
-                    <section className="layout">
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={data.home}
-                          onChange={() => update({ home: !data.home })}
-                        />{" "}
-                        Open Today on launch
-                      </label>
-                      {order.map((name, i) => (
-                        <div className="row" key={name}>
-                          <input
-                            type="checkbox"
-                            aria-label={"Show " + name}
-                            checked={!hidden.includes(name)}
-                            onChange={() => toggle("hidden", name)}
-                          />
-                          <b className="grow">{name}</b>
-                          <button onClick={() => toggle("wide", name)}>
-                            {wide.includes(name) ? "Full width" : "Half width"}
-                          </button>
-                          <button
-                            disabled={!i}
-                            aria-label={"Move up " + name}
-                            onClick={() => move(i, -1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            disabled={i === order.length - 1}
-                            aria-label={"Move down " + name}
-                            onClick={() => move(i, 1)}
-                          >
-                            ↓
-                          </button>
+                {query ? (
+                  <section>
+                    {all
+                      .filter((i) =>
+                        i.text.toLowerCase().includes(query.toLowerCase()),
+                      )
+                      .map((i) => (
+                        <div className="row" key={i.id}>
+                          <small>{i.kind || "Task"}</small>
+                          {label(i)}
+                          {play(i)}
                         </div>
                       ))}
-                      <button
-                        onClick={() =>
-                          update({
-                            order: layouts,
-                            wide: ["Tasks"],
-                            hidden: [],
-                          })
-                        }
-                      >
-                        Reset layout
-                      </button>
-                      <BackupPanel
-                        data={data}
-                        tasks={tasks.all}
-                        busy={busy || Object.keys(timer.parked).length > 0}
-                      />
-                    </section>
-                  )}
-                  <main>
-                    {order.filter((name) => !hidden.includes(name)).map(card)}
-                  </main>
-                  {hidden.length === order.length &&
-                    empty("Use Customize to show widgets.")}
-                </>
-              ) : (
-                card(page === "Planner" ? "Tasks" : page)
-              )}
-            </>
+                    {!all.some((i) =>
+                      i.text.toLowerCase().includes(query.toLowerCase()),
+                    ) && empty("No matches")}
+                  </section>
+                ) : page === "Today" ? (
+                  <>
+                    {custom && (
+                      <section className="layout">
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={data.home}
+                            onChange={() => update({ home: !data.home })}
+                          />{" "}
+                          Open Today on launch
+                        </label>
+                        {order.map((name, i) => (
+                          <div className="row" key={name}>
+                            <input
+                              type="checkbox"
+                              aria-label={"Show " + name}
+                              checked={!hidden.includes(name)}
+                              onChange={() => toggle("hidden", name)}
+                            />
+                            <b className="grow">{name}</b>
+                            <button onClick={() => toggle("wide", name)}>
+                              {wide.includes(name)
+                                ? "Full width"
+                                : "Half width"}
+                            </button>
+                            <button
+                              disabled={!i}
+                              aria-label={"Move up " + name}
+                              onClick={() => move(i, -1)}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              disabled={i === order.length - 1}
+                              aria-label={"Move down " + name}
+                              onClick={() => move(i, 1)}
+                            >
+                              ↓
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          onClick={() =>
+                            update({
+                              order: layouts,
+                              wide: ["Tasks"],
+                              hidden: [],
+                            })
+                          }
+                        >
+                          Reset layout
+                        </button>
+                        <BackupPanel
+                          data={data}
+                          tasks={tasks.all}
+                          busy={busy || Object.keys(timer.parked).length > 0}
+                        />
+                      </section>
+                    )}
+                    <main>
+                      {order.filter((name) => !hidden.includes(name)).map(card)}
+                    </main>
+                    {hidden.length === order.length &&
+                      empty("Use Customize to show widgets.")}
+                  </>
+                ) : page === "Planner" ? (
+                  <div className="day-layout">
+                    {card("Tasks")}
+                    <Timeline
+                      date={date}
+                      tasks={tasks.all}
+                      save={save}
+                      edit={edit}
+                      play={play}
+                    />
+                  </div>
+                ) : (
+                  card(page)
+                )}
+              </>
+            )
           )}
         </div>
       )}
@@ -702,7 +798,7 @@ export function Workspace({ desk, tasks, timer }) {
   );
 }
 
-function Editor({ item, goals, habits, save, cancel, remove }) {
+function Editor({ item, goals, habits, save, cancel, remove, stop }) {
   const [draft, change] = useState(item);
   const formRef = useRef(null);
   useEffect(() => {
@@ -715,6 +811,9 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
     onChange: (e) => change({ ...draft, [key]: e.target.value }),
   });
   const parent = habits.find((h) => h.id === habit)?.goal;
+  const milestones =
+    goals.find((g) => g.id === (parent || draft.goal))?.steps || [];
+  const step = milestones.some((s) => s.id === draft.step) ? draft.step : "";
   return (
     <form
       ref={formRef}
@@ -727,6 +826,10 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
             ...(!kind
               ? {
                   goal: parent || draft.goal,
+                  step,
+                  repeat: draft.date ? draft.repeat : undefined,
+                  estimate:
+                    draft.estimate || (draft.date && draft.time ? "25" : ""),
                   time: draft.date ? draft.time : "",
                 }
               : {}),
@@ -820,6 +923,19 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
           </select>
         </label>
       )}
+      {!kind && milestones.length > 0 && (
+        <label>
+          Milestone
+          <select aria-label="Milestone" {...field("step")} value={step}>
+            <option value="">None</option>
+            {milestones.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.text}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {kind !== "Habit" && (
         <div className="row">
           <label>
@@ -854,6 +970,13 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
           />
         </label>
       )}
+      {!kind && <Recurrence draft={draft} change={change} stop={stop} />}
+      {!validTime(draft) && (
+        <small role="alert">
+          The block must finish by midnight. Shorten it or choose an earlier
+          start.
+        </small>
+      )}
       <label>
         Notes
         <textarea {...field("notes")} />
@@ -867,7 +990,10 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
         <button type="button" onClick={cancel}>
           Cancel
         </button>
-        <button className="solid" disabled={!draft.text?.trim()}>
+        <button
+          className="solid"
+          disabled={!draft.text?.trim() || !validTime(draft)}
+        >
           Save
         </button>
       </header>

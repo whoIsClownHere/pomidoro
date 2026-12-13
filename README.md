@@ -1,6 +1,6 @@
 # 🍅 Pomodoro
 
-A calm, themeable Pomodoro timer with a built-in task list — plain static files, no install, no account.
+A calm, themeable Pomodoro timer with a built-in task list — plain static files, no install or account required for local use.
 
 ## Productivity workspace · daily planning
 
@@ -15,11 +15,36 @@ Download the productivity-os branch, unpack it and open index.html. The publishe
 - **Goals** tracks outcome milestones independently from task completion and minutes. Mark achievement explicitly.
 - **Insights** groups focus time by goal over 7, 30 or 90 days.
 
+### Goals and time blocks
+
+Open a goal to edit its notes and deadline, add milestones, attach tasks and view related habits and focus sessions. Select Edit on a milestone to set its due date and notes. Removing a milestone keeps its tasks. The projection uses the last 28 calendar days, needs at least two dated completions and assumes equal effort per remaining item. It uses milestones if present, otherwise tasks. The result is an estimate for the current plan.
+
+In Planner, choose an hour to create a task. Drag a block to a new time in 15-minute increments or edit the start time and estimated minutes directly. Blocks must end by midnight. A timed task without an estimate defaults to 25 minutes. Overlaps appear side by side. New dated tasks can repeat daily, on weekdays or weekly for up to 90 calendar days including the first date. Occurrences are independent. Use Stop future repeats on an occurrence to remove later unfinished dates.
+
+### Optional Google sync
+
+1. Use a trusted HTTPS host or run `npm ci` and `npm run dev` on localhost. Google sign-in is unavailable for a file opened directly. Keep a JSON export before changing origins.
+2. In Cloud, load Google sign-in, choose your account and enter a unique passphrase of at least 12 characters. Store it separately. There is no recovery for a lost passphrase. On first use, choose Enable sync to upload your local workspace.
+3. On another device use the same account and passphrase, then select Use cloud copy. Local and cloud snapshots replace one another without merging. Export both copies before resolving a conflict if both contain work you need.
+4. Changes upload after one second of inactivity. Wait for Synced before closing. Incoming edits pause uploads. Select Refresh cloud and compare copies before choosing one. This syncs the workspace including completed sessions, leaving active countdowns and settings local. Sign-in and the key last only for the open tab. Disconnecting does not erase local data.
+
+**Host setup.** The shipped client uses the public Firebase web configuration from Habit Tracker. The project owner needs to enable Google authentication, authorize the app hostname and verify Firestore owner-only access to `users/{uid}/habitData/pomidoro-v1`. The app never reads or writes the Hendle document named `main`. No production backend changes are included. Review overlapping permissions before deploying rules. A narrow rule for this document inside the existing database documents block is:
+
+```
+match /users/{userId}/habitData/pomidoro-v1 {
+  allow get: if request.auth != null && request.auth.uid == userId;
+  allow create, update: if request.auth != null && request.auth.uid == userId
+    && request.resource.data.ownerUid == userId;
+}
+```
+
+Workspace JSON is encrypted with AES-GCM and a passphrase-derived key before upload. The current implementation uses one document capped at 950,000 base64 payload characters. The tests cover encryption, scheduling and revision checks. Real Google OAuth and production access rules require a hosted account test.
+
 ### Moving a workspace
 
 Open Today → Customize → Export JSON in this version before switching copies. Choose Import JSON in the destination and check the totals before replacing data. Import replaces the workspace, so export the destination first if you want to keep it. Backups include tasks, goals, habits, session history and layout. Timer preferences and active countdowns stay on the original device. A copy downloaded before this feature cannot export a backup. To retain its data, first open the updated app at the same original path in the same browser if supported.
 
-- A browser profile stores its own data. Use one tab at a time. A downloaded copy cannot access the storage of the hosted site. Cloud sync and importing Hendle records are still pending.
+- A browser profile stores its own data. Use one tab at a time. A downloaded copy cannot access the storage of the hosted site. Use JSON to move a local workspace into a hosted version. Importing Hendle records is not supported.
 
 
 ---
@@ -92,7 +117,7 @@ To host it, upload `index.html` together with the `assets/` folder to any static
 
 ## Privacy
 
-Everything stays in your browser. Timer state, tasks and all settings are saved in `localStorage` (under keys starting with `pomodoro-classic:`). The "Completed" counter is kept in `sessionStorage`, so it lasts only for the open tab. Nothing is sent anywhere.
+Default storage is local to this browser. Timer state, tasks and all settings are saved in `localStorage` (under keys starting with `pomodoro-classic:`). The "Completed" counter is kept in `sessionStorage`, so it lasts only for the open tab. Cloud is opt-in. Loading Google sign-in contacts Firebase. Enabling sync sends an encrypted workspace and account metadata to Firestore. Local data and JSON exports are unencrypted.
 
 ## Built with
 

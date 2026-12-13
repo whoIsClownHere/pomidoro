@@ -144,7 +144,8 @@ export function streak(h, today, sessions) {
 
 export function unlink(items, tasks, entry) {
   const clean = (i) => {
-    if (entry.kind === "Goal" && i.goal === entry.id) return { ...i, goal: "" };
+    if (entry.kind === "Goal" && i.goal === entry.id)
+      return { ...i, goal: "", step: "" };
     if (entry.kind === "Habit" && i.habit === entry.id)
       return { ...i, habit: "", goal: entry.goal || i.goal };
     return i;

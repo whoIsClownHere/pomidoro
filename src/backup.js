@@ -29,7 +29,7 @@ const item = (v) =>
   string(v.id) &&
   v.id.length > 0 &&
   (!v.date || date(v.date)) &&
-  ["time", "notes", "habit", "goal", "completedOn"].every(
+  ["time", "notes", "habit", "goal", "completedOn", "series", "step"].every(
     (key) => v[key] == null || string(v[key]),
   ) &&
   (!v.estimate || nonnegative(Number(v.estimate)));

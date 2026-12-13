@@ -619,6 +619,13 @@ function useTimer(link) {
   const Bk = {
     ...n,
     cfg: e,
+    clearReceipt: () =>
+      r((state) => ({
+        ...state,
+        receipt: null,
+        focusLink: null,
+        lastFinished: null,
+      })),
     toggleActive: () =>
       y((g, C) =>
         g.status === "running" ? pauseTimer(g, C) : startTimer(g, C, link),
