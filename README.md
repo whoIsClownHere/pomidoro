@@ -2,7 +2,16 @@
 
 A calm, themeable Pomodoro timer with a built-in task list — plain static files, no install, no account.
 
-Open https://whoisclownhere.github.io/pomidoro/ in a browser and start focusing.
+## Productivity workspace preview
+
+Download the productivity-os branch, unpack it and open index.html. The published Pages site still runs main.
+
+- Open the panel icon beside the clock or press Cmd/Ctrl + K to search.
+- Use Today → Customize to move, hide or resize widgets and choose the opening screen. Narrow screens use a single column.
+- Add a goal, a daily habit attached to the goal, then a task linked to that habit. Start focus from the row. The selected work is captured when the timer starts. A completed session adds minutes to the linked records once. Tasks and goals stay open until checked manually.
+- Use Planner for dated tasks. Undated tasks appear in Today. Habits lets you edit manual entries for past days. Insights shows the last seven days and session history.
+- A browser profile stores its own data. Use one tab at a time. A downloaded copy cannot access the storage of the hosted site. Cloud sync and importing Hendle records are still pending.
+
 
 ---
 
@@ -65,7 +74,7 @@ Every theme has its own accent color: pick a preset (Tomato, Orange, Yellow, Gre
 No build step is needed.
 
 ```bash
-git clone https://github.com/whoIsClownHere/pomidoro.git
+git clone -b productivity-os https://github.com/whoIsClownHere/pomidoro.git
 cd pomidoro
 open index.html        # macOS — or just double-click the file
 ```
@@ -74,11 +83,16 @@ To host it, upload `index.html` together with the `assets/` folder to any static
 
 ## Privacy
 
-Everything stays in your browser. Timer state, tasks and all settings are saved in `localStorage` (under keys starting with `pomodoro-classic:v1`). The "Completed" counter is kept in `sessionStorage`, so it lasts only for the open tab. Nothing is sent anywhere.
+Everything stays in your browser. Timer state, tasks and all settings are saved in `localStorage` (under keys starting with `pomodoro-classic:`). The "Completed" counter is kept in `sessionStorage`, so it lasts only for the open tab. Nothing is sent anywhere.
 
 ## Built with
 
-React, built with Vite. The site is split into:
+Run `npm ci`, `npm test` and `npm run build` to regenerate assets/app.js. Serve the repository root or open index.html directly. Rebuild after editing JS or JSX.
+
+- `src/Focus.jsx` and `src/engine.js` recover the latest timer from the distributed bundle. Some internal identifiers remain abbreviated.
+- `src/Workspace.jsx` contains the workspace and editor.
+- `src/model.js` handles session attribution and habit progress.
+- `assets/workspace.css` styles the workspace.
 
 - `index.html` — the page shell
 - `assets/app.js` — the app code (minified)

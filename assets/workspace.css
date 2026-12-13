@@ -1,0 +1,295 @@
+.desk-menu {
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 6px;
+}
+.desk {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  color: var(--fg);
+  background: var(--bg);
+  font:
+    500 15px/1.5 Manrope,
+    system-ui,
+    sans-serif;
+  --border: color-mix(in srgb, currentColor 15%, transparent);
+  --wash: color-mix(in srgb, currentColor 5%, transparent);
+}
+.desk[open] {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html:has(.desk[open]) {
+  overflow: hidden;
+}
+.desk .shell {
+  width: min(960px, 92%);
+  margin: 0 auto;
+  padding: 24px 0 90px;
+}
+.desk :is(header, .row, nav) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk header {
+  justify-content: space-between;
+}
+.desk button,
+.desk :is(input:not([type="checkbox"]), select, textarea) {
+  background: var(--wash);
+  color: inherit;
+  font: inherit;
+  border: 1px solid transparent;
+  padding: 9px 14px;
+  border-radius: 12px;
+  min-width: 0;
+}
+.desk button {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.desk button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.desk button:hover:not(:disabled) {
+  border-color: currentColor;
+}
+.desk button.solid,
+.desk [aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.desk .return {
+  padding-left: 0;
+  background: none;
+  font-variant-numeric: tabular-nums;
+}
+.desk nav {
+  margin-top: 20px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+  overflow: auto;
+}
+.desk nav [aria-pressed="false"] {
+  background: none;
+}
+.desk .title {
+  margin: 38px 0 24px;
+}
+.desk h1 {
+  font-size: clamp(34px, 5vw, 54px);
+  letter-spacing: -0.06em;
+  line-height: 1.2;
+  margin: 0;
+}
+.desk h2 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.desk main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.desk .wide {
+  grid-column: 1/-1;
+}
+.desk section,
+.desk form {
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg), white 4%);
+  min-width: 0;
+}
+.desk form {
+  max-width: 520px;
+  margin: 32px auto;
+  display: grid;
+  gap: 16px;
+}
+.desk form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.desk option {
+  background: var(--bg);
+  color: var(--fg);
+}
+.desk .layout {
+  margin-bottom: 18px;
+}
+.desk .row {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.desk form .row {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.desk .grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk .label {
+  white-space: normal;
+  text-align: left;
+  font-size: 16px;
+  background: none;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+.desk .done .label {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.desk small,
+.desk .empty {
+  display: block;
+  font-size: 13px;
+  opacity: 0.72;
+}
+.desk .empty {
+  margin-top: 20px;
+}
+.desk progress {
+  display: block;
+  height: 6px;
+  width: 100%;
+  margin: 12px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.desk progress::-webkit-progress-bar {
+  background: var(--wash);
+}
+.desk progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.desk input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.desk .play {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  padding: 0 0 0 2px;
+}
+.desk .metric {
+  display: block;
+  font-size: 38px;
+  letter-spacing: -0.05em;
+  margin: 14px 0 0;
+}
+.desk .related {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.app[data-theme="hacker"] .desk {
+  font-family: "JetBrains Mono", monospace;
+}
+@media (max-width: 700px) {
+  .desk main {
+    grid-template-columns: 100%;
+  }
+  .desk section,
+  .desk form {
+    padding: 16px;
+  }
+  .desk .shell {
+    padding-top: 12px;
+  }
+  .desk button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .desk .mast input {
+    width: 95px;
+  }
+  .desk :is(nav, .row, header) {
+    gap: 6px;
+  }
+  .desk .title {
+    margin: 22px 0;
+  }
+  .desk nav {
+    flex-wrap: wrap;
+  }
+  .desk .label {
+    font-size: 14px;
+  }
+  .desk .row .row {
+    flex-wrap: wrap;
+  }
+  .desk form input {
+    width: 100%;
+  }
+}
+.desk .play {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.desk .weekly {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin: 22px 0 6px;
+  text-align: center;
+}
+.desk .weekly i {
+  display: block;
+  background: var(--accent);
+  border-radius: 4px;
+  width: 18px;
+  margin: 5px auto;
+}
+.desk .weekly small {
+  font-size: 11px;
+}
+.desk .mast input {
+  flex: 1;
+  max-width: 260px;
+}
+.desk .return:focus {
+  outline: none;
+}
+.desk .return:focus-visible {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (min-width: 701px) {
+  .desk main section:not(.wide):has(+ .wide):first-child,
+  .desk main section:not(.wide):last-child:first-child {
+    grid-column: 1/-1;
+  }
+}
