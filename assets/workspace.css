@@ -293,3 +293,226 @@ html:has(.desk[open]) {
     grid-column: 1/-1;
   }
 }
+
+.desk .plan {
+  margin: 0 0 22px;
+}
+.desk .tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk .week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.desk .week button {
+  padding: 12px 0;
+  display: grid;
+  place-items: center;
+  gap: 3px;
+}
+.desk .week strong {
+  font-size: 24px;
+  line-height: 1.25;
+}
+.desk .week span {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+.desk .week .now strong {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+.desk .week .over {
+  outline: 3px solid var(--accent);
+}
+.desk .summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  padding: 10px 0;
+}
+.desk .summary > div + div {
+  border-left: 1px solid var(--border);
+}
+.desk .summary b {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.desk form.quick {
+  display: flex;
+  align-items: center;
+  max-width: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  margin: 15px 0 4px;
+  gap: 8px;
+}
+.desk .quick input {
+  flex: 1;
+  min-width: 0;
+}
+.desk .grip {
+  cursor: grab;
+  opacity: 0.6;
+}
+.desk details {
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.desk summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+}
+.desk .milestones,
+.desk .breakdown,
+.desk .history {
+  margin: 10px 0 15px;
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--wash);
+  min-width: 0;
+}
+.desk .milestones .tools,
+.desk .breakdown > div {
+  margin-top: 10px;
+}
+.desk .history {
+  margin-top: 0;
+}
+.desk .dots28 {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 5px;
+}
+.desk .dots28 button {
+  font-size: 12px;
+  padding: 7px 0;
+  border-radius: 8px;
+}
+.desk .dots28 button.met {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.desk .dots28 button.some {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.desk .dots28 button.off {
+  background: none;
+  opacity: 0.46;
+}
+.desk .dots28 button[aria-current] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.desk .history .quick {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.desk .history .quick span {
+  padding-bottom: 10px;
+  font-size: 13px;
+}
+.desk .history .quick input {
+  width: 100%;
+}
+.desk .history .quick label {
+  font-size: 13px;
+  min-width: 100px;
+  max-width: 170px;
+}
+.desk .related {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk .related .row {
+  flex-wrap: wrap;
+}
+.desk .related .row .grow {
+  min-width: 90px;
+}
+.notice__text b {
+  overflow-wrap: anywhere;
+}
+.notice__actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .desk .week {
+    gap: 4px;
+  }
+  .desk .week button {
+    padding: 10px 0;
+    font-size: 12px;
+  }
+  .desk .summary b {
+    font-size: 17px;
+  }
+  .desk .week strong {
+    font-size: 19px;
+  }
+  .desk .dots28 {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .desk .week span {
+    font-size: 11px;
+  }
+  .desk .history,
+  .desk .milestones {
+    padding: 12px;
+  }
+  .desk .history header {
+    flex-wrap: wrap;
+  }
+  .desk .title input[type="date"] {
+    width: 136px;
+    padding: 6px;
+  }
+  .desk .tools {
+    gap: 6px;
+  }
+  .desk .tools b {
+    font-size: 13px;
+  }
+  .desk form:not(.quick) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk form:not(.quick) .row {
+    flex-wrap: wrap;
+  }
+  .desk form label input {
+    max-width: 100%;
+  }
+  .desk .related .row .grow {
+    min-width: 100%;
+  }
+}
+.desk .backup {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+}
+.desk .backup .tools {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.desk .backup [hidden] {
+  display: none;
+}
+.desk .goal-row header .label {
+  flex: 1;
+  min-width: 0;
+}
+.desk .goal-row .related .row .grow {
+  min-width: 90px;
+}
+.desk :is(.quick, .row, .related) input:not([type="checkbox"]) {
+  max-width: 100%;
+}

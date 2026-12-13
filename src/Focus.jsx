@@ -1,3 +1,4 @@
+import { dayKey, dueToday, toggleTask } from "./model";
 import * as N from "react";
 import * as o from "react/jsx-runtime";
 import { createRoot as zc } from "react-dom/client";
@@ -3151,7 +3152,7 @@ function Xp({
     ],
   });
 }
-const Ac = "pomodoro-classic:v1:tasks";
+import { tasksKey as Ac } from "./backup";
 function qp() {
   try {
     const e = JSON.parse(localStorage.getItem(Ac) || "null");
@@ -3169,23 +3170,36 @@ function qp() {
 const Jp = () => Math.random().toString(36).slice(2, 10);
 function useTasks() {
   const [e, t] = N.useState(qp);
+  const [storageError, fail] = N.useState(false);
+  const [today, setToday] = N.useState(dayKey);
+  N.useEffect(() => {
+    const interval = setInterval(() => setToday(dayKey()), 10000);
+    return () => clearInterval(interval);
+  }, []);
   N.useEffect(() => {
     try {
       localStorage.setItem(Ac, JSON.stringify(e));
-    } catch {}
+      fail(false);
+    } catch {
+      fail(true);
+    }
   }, [e]);
   const n = (l) =>
       t((s) => ({
         ...s,
         tasks: l(s.tasks),
       })),
-    r = e.tasks.filter((l) => !l.done);
+    visible = e.tasks.filter((item) => dueToday(item, today)),
+    r = visible.filter((item) => !item.done);
   return {
     update: n,
-    tasks: e.tasks,
+    storageError,
+    all: e.tasks,
+    today,
+    tasks: visible,
     open: r,
     current: r[0] ?? null,
-    doneCount: e.tasks.length - r.length,
+    doneCount: visible.length - r.length,
     hidden: e.hidden,
     add: (l) => {
       const s = l.trim();
@@ -3223,22 +3237,12 @@ function useTasks() {
           p = c.findIndex((d) => d.id === s);
         return p < 0 ? u : (c.splice(i ? p + 1 : p, 0, a), c);
       }),
-    toggle: (l) =>
-      n((s) =>
-        s.map((i) =>
-          i.id === l
-            ? {
-                ...i,
-                done: !i.done,
-              }
-            : i,
-        ),
-      ),
-    clear: () =>
-      t({
-        tasks: [],
-        hidden: !1,
-      }),
+    toggle: (id) => {
+      const now = dayKey();
+      n((list) =>
+        list.map((item) => (item.id === id ? toggleTask(item, now) : item)),
+      );
+    },
     setHidden: (l) =>
       t((s) => ({
         ...s,
@@ -3254,7 +3258,7 @@ const e0 = {
     nowLabel: "Now",
     doneLabel: "Done",
     addLabel: "Add tasks",
-    deleteLabel: "Delete task list",
+
     editLabel: "Edit tasks",
     check: "circle",
   },
@@ -3510,21 +3514,16 @@ function Qc(e, t) {
       document.activeElement === l &&
       (e.preventDefault(), r.focus());
 }
-function s0({ tasks: e, skin: t, onAdd: n, onDelete: r }) {
+function s0({ tasks: e, skin: t, onAdd: n, onHide: r }) {
   const l = e.tasks.length > 0;
   return o.jsx("div", {
     className: "tasks-cta",
     children: l
       ? o.jsxs("button", {
           type: "button",
-          className: "tasks-cta__btn is-delete",
+          className: "tasks-cta__btn",
           onClick: r,
-          children: [
-            o.jsx(Wc, {}),
-            o.jsx("span", {
-              children: t.deleteLabel,
-            }),
-          ],
+          children: e.hidden ? "Show tasks" : "Hide tasks",
         })
       : o.jsxs("button", {
           type: "button",
@@ -3759,74 +3758,6 @@ function o0({ tasks: e, skin: t, onClose: n }) {
       ],
     }),
   });
-}
-function u0({ count: e, onKeep: t, onDelete: n }) {
-  const r = N.useRef(null);
-  return (
-    N.useEffect(() => {
-      var s, i;
-      (i =
-        (s = r.current) == null ? void 0 : s.querySelector(".confirm__keep")) ==
-        null || i.focus();
-      const l = (u) => {
-        u.key === "Escape" && t(), Qc(u, r.current);
-      };
-      return (
-        window.addEventListener("keydown", l),
-        () => window.removeEventListener("keydown", l)
-      );
-    }, [t]),
-    o.jsx("div", {
-      className: "dialog-backdrop",
-      onMouseDown: (l) => l.target === l.currentTarget && t(),
-      children: o.jsxs("div", {
-        ref: r,
-        className: "dialog confirm",
-        role: "alertdialog",
-        "aria-modal": "true",
-        "aria-labelledby": "confirm-title",
-        "aria-describedby": "confirm-text",
-        children: [
-          o.jsx("span", {
-            className: "confirm__icon",
-            "aria-hidden": "true",
-            children: o.jsx(Wc, {}),
-          }),
-          o.jsx("h2", {
-            id: "confirm-title",
-            children: "Delete task list?",
-          }),
-          o.jsxs("p", {
-            id: "confirm-text",
-            children: [
-              "Are you sure you want to delete ",
-              e === 1 ? "your task" : `all ${e} tasks`,
-              "?",
-              o.jsx("br", {}),
-              "This can’t be undone.",
-            ],
-          }),
-          o.jsxs("div", {
-            className: "confirm__actions",
-            children: [
-              o.jsx("button", {
-                type: "button",
-                className: "btn confirm__keep",
-                onClick: t,
-                children: "Keep tasks",
-              }),
-              o.jsx("button", {
-                type: "button",
-                className: "btn confirm__delete",
-                onClick: n,
-                children: "Delete",
-              }),
-            ],
-          }),
-        ],
-      }),
-    })
-  );
 }
 function a0() {
   const e = "(max-width: 1180px)",
@@ -5095,7 +5026,6 @@ function PomodoroApp() {
     [n, r] = N.useState(!1),
     [l, s] = N.useState(!1),
     [i, u] = N.useState(!1),
-    [a, c] = N.useState(!1),
     d = n0(t.theme),
     v = N.useRef(null),
     y = N.useRef(null),
@@ -5111,7 +5041,7 @@ function PomodoroApp() {
   N.useEffect(() => {
     (AD = AP ? AM.id : null), (AV = AM.volume), AmbSet(AD, AV);
   }, [AP, AM.id, AM.volume]);
-  const ZA = e.cfg.zen && e.status === "running" && !n && !l && !i && !a;
+  const ZA = e.cfg.zen && e.status === "running" && !n && !l && !i;
   const f = e.cfg.longBreakEvery,
     m = e.cycleCount === 0 ? 0 : e.cycleCount % f || f,
     x = e.status === "idle" && e.remainingMs === e.totalMs,
@@ -5119,7 +5049,6 @@ function PomodoroApp() {
     E = N.useCallback(() => {
       u(!1), p.setHidden(!1);
     }, []),
-    L = N.useCallback(() => c(!1), []),
     M = N.useCallback(() => {
       r(!1),
         requestAnimationFrame(() => {
@@ -5129,7 +5058,7 @@ function PomodoroApp() {
     }, []);
   N.useEffect(() => {
     const W = (I) => {
-      if (desk.page || n || l || i || a || I.metaKey || I.ctrlKey || I.altKey)
+      if (desk.page || n || l || i || I.metaKey || I.ctrlKey || I.altKey)
         return;
       const te = I.target;
       te.closest("input, textarea") ||
@@ -5149,7 +5078,7 @@ function PomodoroApp() {
       window.addEventListener("keydown", W),
       () => window.removeEventListener("keydown", W)
     );
-  }, [e, n, l, i, a]),
+  }, [e, n, l, i, desk.page]),
     N.useEffect(() => {
       y.current &&
         (document.documentElement.style.background = getComputedStyle(
@@ -5197,6 +5126,9 @@ function PomodoroApp() {
         }
       );
     }, [O, t.theme, p.tasks.length]);
+  const finishedTask =
+    e.lastFinished?.mode === "focus" &&
+    p.all.find((item) => item.id === e.receipt?.task);
   const z = {
     mode: e.mode,
     status: e.status,
@@ -5566,7 +5498,7 @@ function PomodoroApp() {
                 tasks: p,
                 skin: d,
                 onAdd: () => u(!0),
-                onDelete: () => c(!0),
+                onHide: () => p.setHidden(!p.hidden),
               }),
               O &&
                 o.jsxs("div", {
@@ -5578,7 +5510,9 @@ function PomodoroApp() {
                       className: "notice__text",
                       children: [
                         o.jsx("b", {
-                          children: O,
+                          children: finishedTask
+                            ? "Session complete · " + finishedTask.text
+                            : O,
                         }),
                         o.jsxs("span", {
                           children: [
@@ -5594,6 +5528,15 @@ function PomodoroApp() {
                     o.jsxs("div", {
                       className: "notice__actions",
                       children: [
+                        finishedTask && (
+                          <button
+                            key="done"
+                            className="btn btn--small"
+                            onClick={() => p.toggle(finishedTask.id)}
+                          >
+                            {finishedTask.done ? "Undo" : "Finish task"}
+                          </button>
+                        ),
                         o.jsx("button", {
                           type: "button",
                           className: "btn btn--primary btn--small",
@@ -5675,14 +5618,6 @@ function PomodoroApp() {
           tasks: p,
           skin: d,
           onClose: E,
-        }),
-      a &&
-        o.jsx(u0, {
-          count: p.tasks.length,
-          onKeep: L,
-          onDelete: () => {
-            p.clear(), c(!1);
-          },
         }),
       o.jsx(Zp, {
         open: n,

@@ -1,3 +1,21 @@
+import { workspaceKey as KEY } from "./backup";
+import {
+  BackupPanel,
+  Week,
+  QuickTask,
+  HabitHistory,
+  RuleEditor,
+  Milestones,
+  Breakdown,
+} from "./Planning";
+import {
+  isDue,
+  ruleAt,
+  reviseHabit,
+  reschedule,
+  unlink,
+  dueToday,
+} from "./model";
 import { useEffect, useState, useRef } from "react";
 import {
   initial,
@@ -11,7 +29,6 @@ import {
   streak,
 } from "./model";
 
-const KEY = "pomodoro-classic:desk:v1";
 const pages = ["Today", "Planner", "Habits", "Goals", "Insights"];
 const fmt = (n) => Number(n.toFixed(1));
 const clock = (at) =>
@@ -59,12 +76,12 @@ export function Workspace({ desk, tasks, timer }) {
   const { data, set, page, go, habits } = desk;
   const { items, sessions, order, wide, hidden } = data;
   const goals = items.filter((i) => i.kind === "Goal");
-  const all = [...tasks.tasks, ...items];
+  const all = [...tasks.all, ...items];
   const [editing, edit] = useState(null);
   const [custom, customize] = useState(false);
   const [query, search] = useState("");
   const [selected, select] = useState("");
-  const [today, tick] = useState(dayKey);
+  const today = tasks.today;
   const dialog = useRef(null);
   const input = useRef(null);
   const date = (["Planner", "Habits"].includes(page) && selected) || today;
@@ -78,10 +95,7 @@ export function Workspace({ desk, tasks, timer }) {
     search("");
     if (dialog.current) dialog.current.scrollTop = 0;
   }
-  useEffect(() => {
-    const interval = setInterval(() => tick(dayKey()), 10000);
-    return () => clearInterval(interval);
-  }, []);
+
   useEffect(() => {
     if (timer.receipt) set((d) => record(d, timer.receipt));
   }, [timer.receipt]);
@@ -109,8 +123,18 @@ export function Workspace({ desk, tasks, timer }) {
       entry.id
         ? list.map((i) => (i.id === entry.id ? entry : i))
         : [...list, { ...entry, id: crypto.randomUUID() }];
+    if (entry.kind === "Habit") {
+      const previous = habits.find((h) => h.id === entry.id);
+      if (
+        !previous ||
+        previous.target !== entry.target ||
+        previous.days !== entry.days
+      )
+        entry = reviseHabit(previous, entry, today);
+    }
     if (entry.kind) update({ items: apply(items) });
     else tasks.update(apply);
+    if (editing) dialog.current.scrollTop = 0;
     edit(null);
   }
   function start(entry) {
@@ -146,10 +170,27 @@ export function Workspace({ desk, tasks, timer }) {
     </button>
   );
   const empty = (text) => <p className="empty">{text}</p>;
+  function shift(id, day) {
+    tasks.update((list) => reschedule(list, id, day));
+    select(day);
+  }
   function taskRow(t) {
     const links = [linked(t, "habit"), linked(t, "goal")].filter(Boolean);
     return (
-      <div className="row" key={t.id}>
+      <div
+        className="row"
+        key={t.id}
+        draggable={page === "Planner"}
+        onDragStart={(e) => {
+          e.dataTransfer.setData("application/x-task", t.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
+        {page === "Planner" && (
+          <span className="grip" aria-hidden="true">
+            ⠿
+          </span>
+        )}
         <input
           type="checkbox"
           checked={!!t.done}
@@ -160,7 +201,11 @@ export function Workspace({ desk, tasks, timer }) {
           {label(t)}
           <small>
             {[
-              t.date && (t.date === today ? "Today" : t.date),
+              t.date &&
+                (t.date === today
+                  ? "Today"
+                  : (!t.done && t.date < today ? "Overdue · " : "") + t.date),
+              t.estimate && t.estimate + " min planned",
               t.time,
               ...links.map((i) => i.text),
               minutes(sessions, "task", t.id) > 0 &&
@@ -170,6 +215,15 @@ export function Workspace({ desk, tasks, timer }) {
               .join(" · ")}
           </small>
         </div>
+        {page === "Planner" && !t.done && (
+          <button
+            title="Move to next day"
+            aria-label={"Move " + t.text + " to next day"}
+            onClick={() => shift(t.id, offset(date, 1))}
+          >
+            +1d
+          </button>
+        )}
         {!t.done && play(t)}
       </div>
     );
@@ -180,49 +234,83 @@ export function Workspace({ desk, tasks, timer }) {
     const change = (n) =>
       save({ ...h, log: { ...h.log, [date]: Math.max(0, manual + n) } });
     const step = h.unit === "min" ? 5 : 1;
+    const target = ruleAt(h, date).target;
+    const showLog = page === "Habits";
     return (
-      <div className="row" key={h.id}>
-        <div className="grow">
-          {label(h)}
-          <small>
-            {[
-              linked(h, "goal")?.text,
-              streak(h, today, sessions) + " day streak",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </small>
-          <Meter value={value} max={h.target} />
-          <small>
-            {value >= h.target ? "✓ " : ""}
-            {fmt(value)} / {h.target} {h.unit}
-          </small>
+      <div key={h.id}>
+        <div className="row">
+          <div className="grow">
+            {label(h)} {!isDue(h, date) && <small>Not scheduled</small>}
+            <small>
+              {[
+                linked(h, "goal")?.text,
+                streak(h, today, sessions) + " day streak",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+            <Meter value={value} max={target} />
+            <small>
+              {value >= target ? "✓ " : ""}
+              {fmt(value)} / {target} {h.unit}
+            </small>
+          </div>
+          <button
+            disabled={!manual || date < h.created}
+            onClick={() => change(-step)}
+            aria-label={"Subtract " + h.text}
+          >
+            −
+          </button>
+          <button
+            disabled={date < h.created}
+            aria-label={"Add " + step + " to " + h.text}
+            onClick={() => change(step)}
+          >
+            +{step}
+          </button>
+          {date === today && play(h)}
         </div>
-        <button
-          disabled={!manual}
-          onClick={() => change(-step)}
-          aria-label={"Subtract " + h.text}
-        >
-          −
-        </button>
-        <button onClick={() => change(step)}>+{step}</button>
-        {play(h)}
+        {showLog && (
+          <HabitHistory
+            key={date + ":" + manual}
+            habit={h}
+            date={date}
+            today={today}
+            select={select}
+            change={change}
+            sessions={sessions}
+          />
+        )}
       </div>
     );
   }
   function goalRow(g) {
-    const children = tasks.tasks.filter(
-      (t) => context(t, habits).goal === g.id,
-    );
+    const children = tasks.all.filter((t) => context(t, habits).goal === g.id);
     const done = children.filter((t) => t.done).length;
     return (
-      <div className="row" key={g.id}>
+      <div className="row goal-row" key={g.id}>
         <div className="grow">
-          {label(g)} {g.done && <small>✓ Achieved</small>}
+          <header>
+            {label(g)} {!g.done && play(g)}
+          </header>{" "}
+          {g.done && <small>✓ Achieved</small>}
           <small>
             {fmt(minutes(sessions, "goal", g.id))} min focused{" "}
             {g.date && " · Due " + g.date}
           </small>
+          {!!g.steps?.length && (
+            <>
+              <Meter
+                max={g.steps.length}
+                value={g.steps.filter((s) => s.done).length}
+              />
+              <small>
+                {g.steps.filter((s) => s.done).length} of {g.steps.length}{" "}
+                milestones
+              </small>
+            </>
+          )}
           {!!children.length && (
             <>
               <Meter max={children.length} value={done} />
@@ -241,8 +329,9 @@ export function Workspace({ desk, tasks, timer }) {
                 />{" "}
                 Goal achieved
               </label>
+              <Milestones goal={g} save={save} />
               {children.map(taskRow)}
-              {habits.filter((h) => h.goal === g.id).map(label)}
+              {habits.filter((h) => h.goal === g.id).map(habitRow)}
               <button onClick={() => edit({ goal: g.id })}>+ Task</button>
               <button onClick={() => edit({ kind: "Habit", goal: g.id })}>
                 + Habit
@@ -250,31 +339,63 @@ export function Workspace({ desk, tasks, timer }) {
             </div>
           )}
         </div>
-        {play(g)}
       </div>
     );
   }
-  const scheduled = tasks.tasks
-    .filter((t) =>
-      page === "Planner" ? t.date === date : !t.date || t.date <= date,
-    )
+  const scheduled = tasks.all
+    .filter((t) => (page === "Planner" ? t.date === date : dueToday(t, today)))
     .sort(
       (a, b) =>
-        Number(a.done) - Number(b.done) ||
-        (a.time || "~").localeCompare(b.time || "~"),
+        Number(!!a.done) - Number(!!b.done) ||
+        (a.time || "99:99").localeCompare(b.time || "99:99"),
     );
+  const dueHabits = habits.filter((h) => page === "Habits" || isDue(h, today));
+  const activeGoals = goals.filter((g) => !g.done || page === "Goals");
+  const inbox = tasks.all.filter((t) => !t.date && !t.done);
+  const finished = tasks.all
+    .filter((t) => t.done)
+    .sort((a, b) => (b.completedOn || "").localeCompare(a.completedOn || ""));
   const cards = {
-    Tasks: () =>
-      scheduled.length
-        ? scheduled.map(taskRow)
-        : empty("Add a task or schedule one in Planner."),
+    Tasks: () => (
+      <>
+        <QuickTask date={page === "Planner" ? date : today} save={save} />
+        {scheduled.length
+          ? scheduled.map(taskRow)
+          : empty("No tasks scheduled.")}
+        {page === "Planner" && (
+          <>
+            {!!inbox.length && (
+              <details>
+                <summary>Unscheduled · {inbox.length}</summary>
+                {inbox.map((t) => (
+                  <div className="row" key={t.id}>
+                    <div className="grow">{label(t)}</div>
+                    <button onClick={() => shift(t.id, date)}>Plan here</button>
+                  </div>
+                ))}
+              </details>
+            )}
+            {!!finished.length && (
+              <details>
+                <summary>Completed tasks · {finished.length}</summary>
+                {finished.map(taskRow)}
+              </details>
+            )}
+          </>
+        )}
+      </>
+    ),
     Habits: () =>
-      habits.length
-        ? habits.map(habitRow)
-        : empty("Set a daily target. Focus minutes count automatically."),
+      dueHabits.length
+        ? dueHabits.map(habitRow)
+        : empty(
+            habits.length
+              ? "No habits scheduled today."
+              : "Set a daily target. Focus minutes count automatically.",
+          ),
     Goals: () =>
-      goals.length
-        ? goals.map(goalRow)
+      activeGoals.length
+        ? activeGoals.map(goalRow)
         : empty("Choose a goal and connect your daily work."),
     Insights: () => (
       <>
@@ -302,6 +423,9 @@ export function Workspace({ desk, tasks, timer }) {
             );
           })}
         </div>
+        {page === "Insights" && (
+          <Breakdown goals={goals} today={today} sessions={sessions} />
+        )}
         {(page === "Insights" ? sessions : daily.slice(0, 3)).map((s) => (
           <div className="row" key={s.at}>
             <small>
@@ -319,7 +443,15 @@ export function Workspace({ desk, tasks, timer }) {
     return (
       <section key={title} className={wide.includes(title) ? "wide" : ""}>
         <header>
-          <h2>{title}</h2>
+          <h2>
+            {page !== title
+              ? title
+              : title === "Goals"
+                ? "Long-term goals"
+                : title === "Habits"
+                  ? "Daily check-in"
+                  : "Today’s focus"}
+          </h2>
           {title !== "Insights" && (
             <button
               onClick={() =>
@@ -364,9 +496,11 @@ export function Workspace({ desk, tasks, timer }) {
           !confirm("Remove this item? Recorded sessions will stay in Insights.")
         )
           return;
-        if (editing.kind)
-          update({ items: items.filter((i) => i.id !== editing.id) });
-        else tasks.remove(editing.id);
+        if (editing.kind) {
+          const result = unlink(items, tasks.all, editing);
+          update({ items: result.items });
+          tasks.update(() => result.tasks);
+        } else tasks.remove(editing.id);
         edit(null);
       }}
     />
@@ -427,7 +561,7 @@ export function Workspace({ desk, tasks, timer }) {
               </button>
             ))}
           </nav>
-          {desk.error && (
+          {(desk.error || tasks.storageError) && (
             <p role="alert">Storage full. Changes may not persist.</p>
           )}
           {form || (
@@ -454,10 +588,28 @@ export function Workspace({ desk, tasks, timer }) {
                     aria-label="Day"
                     type="date"
                     value={date}
-                    onChange={(e) => select(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (
+                        !v ||
+                        (/^[0-9]{4}-/.test(v) &&
+                          (page !== "Habits" || v <= today))
+                      )
+                        select(v);
+                    }}
                   />
                 )}
               </header>
+              {!query && page === "Planner" && (
+                <Week
+                  today={today}
+                  date={date}
+                  tasks={tasks.all}
+                  select={select}
+                  sessions={sessions}
+                  move={shift}
+                />
+              )}
               {query ? (
                 <section>
                   {all
@@ -526,6 +678,11 @@ export function Workspace({ desk, tasks, timer }) {
                       >
                         Reset layout
                       </button>
+                      <BackupPanel
+                        data={data}
+                        tasks={tasks.all}
+                        busy={busy || Object.keys(timer.parked).length > 0}
+                      />
                     </section>
                   )}
                   <main>
@@ -547,6 +704,10 @@ export function Workspace({ desk, tasks, timer }) {
 
 function Editor({ item, goals, habits, save, cancel, remove }) {
   const [draft, change] = useState(item);
+  const formRef = useRef(null);
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   const { kind, habit } = draft;
   const field = (key, type = "text") => ({
     type,
@@ -556,13 +717,19 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
   const parent = habits.find((h) => h.id === habit)?.goal;
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         if (draft.text?.trim())
           save({
             ...draft,
             text: draft.text.trim(),
-            ...(!kind ? { goal: parent || draft.goal } : {}),
+            ...(!kind
+              ? {
+                  goal: parent || draft.goal,
+                  time: draft.date ? draft.time : "",
+                }
+              : {}),
             ...(kind === "Habit"
               ? { target: Number(draft.target || 1), unit: draft.unit || "min" }
               : {}),
@@ -610,7 +777,11 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
           </label>
           <label>
             Unit
-            <select {...field("unit")} value={draft.unit || "min"}>
+            <select
+              disabled={!!item.id}
+              {...field("unit")}
+              value={draft.unit || "min"}
+            >
               <option>min</option>
               <option>times</option>
               <option>pages</option>
@@ -618,6 +789,7 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
           </label>
         </div>
       )}
+      {kind === "Habit" && <RuleEditor draft={draft} change={change} />}
       {!kind && (
         <label>
           Habit
@@ -670,6 +842,17 @@ function Editor({ item, goals, habits, save, cancel, remove }) {
             </label>
           )}
         </div>
+      )}
+      {!kind && (
+        <label>
+          Estimated minutes
+          <input
+            min="1"
+            max="1440"
+            placeholder="25"
+            {...field("estimate", "number")}
+          />
+        </label>
       )}
       <label>
         Notes

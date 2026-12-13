@@ -62,14 +62,95 @@ export function offset(date, delta) {
   return dayKey(value);
 }
 
-export function streak(habit, today, sessions) {
-  const complete = (date) =>
-    habit.target > 0 && progress(habit, date, sessions) >= habit.target;
-  let date = complete(today) ? today : offset(today, -1);
-  let count = 0;
-  while (habit.target > 0 && complete(date)) {
-    count++;
+export const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export function weekday(date) {
+  return (new Date(date + "T12:00").getDay() + 6) % 7;
+}
+export function weekOf(date) {
+  const monday = offset(date, -weekday(date));
+  return weekDays.map((_, i) => offset(monday, i));
+}
+
+export function dueToday(task, today) {
+  return task.done
+    ? task.completedOn === today || (!task.completedOn && task.date === today)
+    : !task.date || task.date <= today;
+}
+
+export function toggleTask(task, date) {
+  return {
+    ...task,
+    done: !task.done,
+    completedOn: task.done ? undefined : date,
+  };
+}
+
+export function reschedule(tasks, id, date) {
+  return tasks.map((t) =>
+    t.id !== id ? t : { ...t, date, time: date ? t.time : "" },
+  );
+}
+
+export function planSummary(tasks, sessions, date) {
+  const scheduled = tasks.filter((t) => t.date === date);
+  return {
+    count: scheduled.length,
+    done: scheduled.filter((t) => t.done).length,
+    planned: scheduled.reduce((n, t) => n + Number(t.estimate || 0), 0),
+    actual: minutes(sessions, "date", date),
+  };
+}
+
+export function ruleAt(h, date) {
+  return h.rules?.findLast((r) => r.from <= date) || h;
+}
+export function isDue(h, date) {
+  const { days } = ruleAt(h, date);
+  return (
+    (!h.created || date >= h.created) && (!days || days.includes(weekday(date)))
+  );
+}
+
+// Retain the previous targets and weekdays for past dates, even for v1 habits.
+export function reviseHabit(previous, entry, today) {
+  const rule = { from: today, days: entry.days, target: entry.target };
+  const history =
+    previous?.rules ||
+    (previous
+      ? [{ from: "", target: previous.target, days: previous.days }]
+      : []);
+  return {
+    ...entry,
+    created: previous ? previous.created : today,
+    rules: [...history.filter((r) => r.from < today), rule],
+  };
+}
+
+export function streak(h, today, sessions) {
+  let count = 0,
+    date = today;
+  while (!h.created || date >= h.created) {
+    const rule = ruleAt(h, date);
+    if (rule.days && !rule.days.length) break;
+    if (isDue(h, date)) {
+      if (rule.target > 0 && progress(h, date, sessions) >= rule.target)
+        count++;
+      else if (date !== today) break;
+    }
     date = offset(date, -1);
   }
   return count;
+}
+
+export function unlink(items, tasks, entry) {
+  const clean = (i) => {
+    if (entry.kind === "Goal" && i.goal === entry.id) return { ...i, goal: "" };
+    if (entry.kind === "Habit" && i.habit === entry.id)
+      return { ...i, habit: "", goal: entry.goal || i.goal };
+    return i;
+  };
+  return {
+    items: items.filter((i) => i.id !== entry.id).map(clean),
+    tasks: tasks.map(clean),
+  };
 }

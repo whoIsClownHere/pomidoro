@@ -80,3 +80,107 @@ test("an unfinished day does not end a streak early", () => {
   const yesterday = offset(today, -1);
   expect(streak({ ...habit, log: { [yesterday]: 25 } }, today, [])).toBe(1);
 });
+
+import {
+  weekOf,
+  isDue,
+  reviseHabit,
+  ruleAt,
+  planSummary,
+  dueToday,
+  toggleTask,
+  reschedule,
+  unlink,
+} from "./model";
+import { backup, readBackup, restore, workspaceKey, tasksKey } from "./backup";
+
+test("weeks run Monday to Sunday across year boundaries", () => {
+  expect(weekOf("2027-01-01")).toEqual([
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+  ]);
+});
+test("tomorrow stays out of focus and overdue work stays visible until completed", () => {
+  const scheduled = {
+    ...task,
+    date: "2026-12-11",
+    estimate: "60",
+    time: "11:30",
+  };
+  const [moved] = reschedule([scheduled], task.id, "2026-12-13");
+  expect(moved.time).toBe("11:30");
+  expect(dueToday(moved, "2026-12-12")).toBe(false);
+  expect(dueToday(scheduled, "2026-12-12")).toBe(true);
+  const finished = toggleTask(scheduled, "2026-12-12");
+  expect(dueToday(finished, "2026-12-12")).toBe(true);
+  expect(dueToday(finished, "2026-12-13")).toBe(false);
+  expect(dueToday(toggleTask(finished, "2026-12-13"), "2026-12-13")).toBe(true);
+  expect(
+    planSummary(
+      [finished, moved],
+      [{ date: scheduled.date, ms: 1500000 }],
+      scheduled.date,
+    ),
+  ).toEqual({ count: 1, done: 1, actual: 25, planned: 60 });
+});
+test("weekday streak skips a weekend and preserves the prior target", () => {
+  const monday = "2026-12-14";
+  const original = reviseHabit(
+    null,
+    { ...habit, days: [0, 1, 2, 3, 4], log: { "2026-12-11": 25 } },
+    "2026-12-11",
+  );
+  const changed = reviseHabit(original, { ...original, target: 60 }, monday);
+  expect(ruleAt(changed, "2026-12-11").target).toBe(25);
+  expect(ruleAt(changed, monday).target).toBe(60);
+  expect(isDue(changed, "2026-12-13")).toBe(false);
+  expect(isDue(changed, "2026-12-10")).toBe(false);
+  expect(streak(changed, monday, [])).toBe(1);
+  expect(streak(changed, "2026-12-15", [])).toBe(0);
+});
+test("v1 daily habits retain past values when a new schedule starts", () => {
+  const changed = reviseHabit(
+    habit,
+    { ...habit, target: 100, days: [2] },
+    "2026-12-14",
+  );
+  expect(isDue(changed, "2026-12-13")).toBe(true);
+  expect(isDue(changed, "2026-12-14")).toBe(false);
+  expect(ruleAt(changed, "2026-12-13").target).toBe(25);
+});
+test("removing a habit keeps its tasks and goal association", () => {
+  const result = unlink([habit], [task], habit);
+  expect(result.tasks[0]).toMatchObject({ goal: "g", habit: "", id: "a" });
+  expect(result.items).toHaveLength(0);
+});
+test("validated backups preserve links and reject invalid schedules", () => {
+  const data = { ...initial, items: [{ ...habit, text: "Study", days: [0] }] };
+  expect(readBackup(backup(data, [task]))).toEqual({ data, tasks: [task] });
+  expect(() =>
+    readBackup(
+      backup({ ...data, items: [{ ...data.items[0], days: [9] }] }, [task]),
+    ),
+  ).toThrow();
+  expect(() => readBackup(backup(data, [task, task]))).toThrow();
+});
+test("storage quota failures restore previous workspace", () => {
+  const values = new Map([
+    [workspaceKey, "before"],
+    [tasksKey, "previous tasks"],
+  ]);
+  const storage = {
+    getItem: (k) => values.get(k),
+    setItem: (k, v) => {
+      if (k === tasksKey) throw Error("Quota");
+      values.set(k, v);
+    },
+  };
+  expect(() => restore(storage, { data: initial, tasks: [] })).toThrow("Quota");
+  expect(values.get(workspaceKey)).toBe("before");
+  expect(values.get(tasksKey)).toBe("previous tasks");
+});

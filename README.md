@@ -2,14 +2,23 @@
 
 A calm, themeable Pomodoro timer with a built-in task list — plain static files, no install, no account.
 
-## Productivity workspace preview
+## Productivity workspace · daily planning
 
 Download the productivity-os branch, unpack it and open index.html. The published Pages site still runs main.
 
 - Open the panel icon beside the clock or press Cmd/Ctrl + K to search.
 - Use Today → Customize to move, hide or resize widgets and choose the opening screen. Narrow screens use a single column.
 - Add a goal, a daily habit attached to the goal, then a task linked to that habit. Start focus from the row. The selected work is captured when the timer starts. A completed session adds minutes to the linked records once. Tasks and goals stay open until checked manually.
-- Use Planner for dated tasks. Undated tasks appear in Today. Habits lets you edit manual entries for past days. Insights shows the last seven days and session history.
+- **Today and Focus** include unscheduled work, overdue items and tasks for today. Completed tasks stay visible on the day you finish them. Use the button after a focus session to finish the linked task or leave it open. Hiding the task panel keeps all tasks.
+- **Planner** shows a Monday–Sunday week. Drag a task onto a day, use +1d, or edit its date. The daily estimate sums scheduled tasks. Focused time counts all completed sessions ending on that local day. The completed list also holds undated tasks.
+- **Habits** supports selected weekdays, a 28-day calendar and manual corrections. Select a day to edit manual progress. Timed minutes are separate and protected. Off days do not break streaks. Target and schedule edits apply from today. Create a new habit to use a different unit.
+- **Goals** tracks outcome milestones independently from task completion and minutes. Mark achievement explicitly.
+- **Insights** groups focus time by goal over 7, 30 or 90 days.
+
+### Moving a workspace
+
+Open Today → Customize → Export JSON in this version before switching copies. Choose Import JSON in the destination and check the totals before replacing data. Import replaces the workspace, so export the destination first if you want to keep it. Backups include tasks, goals, habits, session history and layout. Timer preferences and active countdowns stay on the original device. A copy downloaded before this feature cannot export a backup. To retain its data, first open the updated app at the same original path in the same browser if supported.
+
 - A browser profile stores its own data. Use one tab at a time. A downloaded copy cannot access the storage of the hosted site. Cloud sync and importing Hendle records are still pending.
 
 
@@ -90,7 +99,8 @@ Everything stays in your browser. Timer state, tasks and all settings are saved 
 Run `npm ci`, `npm test` and `npm run build` to regenerate assets/app.js. Serve the repository root or open index.html directly. Rebuild after editing JS or JSX.
 
 - `src/Focus.jsx` and `src/engine.js` recover the latest timer from the distributed bundle. Some internal identifiers remain abbreviated.
-- `src/Workspace.jsx` contains the workspace and editor.
+- `src/Workspace.jsx` and `src/Planning.jsx` contain the workspace, planner, habit history and editor.
+- `src/backup.js` validates and restores local workspace exports.
 - `src/model.js` handles session attribution and habit progress.
 - `assets/workspace.css` styles the workspace.
 
